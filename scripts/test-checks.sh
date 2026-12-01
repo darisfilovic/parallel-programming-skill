@@ -19,7 +19,7 @@ export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 repo="$work/repo"
 mkdir -p "$repo/scripts"
 for script in lib.sh hidden-unicode-check.sh privacy-check.sh forbidden-files-check.sh \
-              commit-msg-check.sh; do
+              commit-msg-check.sh pre-push-guard.sh; do
   cp "$src/scripts/$script" "$repo/scripts/$script"
 done
 cp "$src/.gitignore" "$repo/.gitignore"
@@ -200,6 +200,36 @@ expect 2 "commit-msg: invalid range fails closed" $c --range does-not-exist..HEA
 git commit -q --allow-empty -m "bad message"
 expect 1 "commit-msg: bad message in range" $c --range HEAD~1..HEAD
 git reset -q --hard HEAD~1
+
+# --- pre-push-guard -----------------------------------------------------------------------
+g=scripts/pre-push-guard.sh
+zeros=0000000000000000000000000000000000000000
+push_input() { # $1 = local sha, $2 = remote ref
+  printf 'refs/heads/feat %s %s %s\n' "$1" "$2" "$zeros" > "$work/push"
+}
+guard() { "$g" < "$work/push"; }
+reset_repo
+push_input "$(git rev-parse HEAD)" refs/heads/feat
+expect 0 "pre-push: HEAD of a feature branch on a clean tree" guard
+push_input "$(git rev-parse HEAD)" refs/heads/main
+expect 1 "pre-push: push to main" guard
+git commit -q --allow-empty -m "test: second"
+push_input "$(git rev-parse HEAD~1)" refs/heads/feat
+expect 1 "pre-push: pushed commit is not HEAD" guard
+git reset -q --hard HEAD~1
+push_input "$zeros" refs/heads/feat
+expect 0 "pre-push: deleting a remote branch" guard
+push_input "$(git rev-parse HEAD)" refs/heads/feat
+printf 'x\n' > untracked.md
+expect 1 "pre-push: untracked file" guard
+reset_repo; printf 'changed\n' >> scripts/lib.sh
+expect 1 "pre-push: uncommitted change to a tracked file" guard
+reset_repo; git tag -a v0.0.0-test -m "test tag"
+push_input "$(git rev-parse v0.0.0-test)" refs/tags/v0.0.0-test
+expect 0 "pre-push: annotated tag pointing at HEAD" guard
+git tag -d v0.0.0-test >/dev/null
+push_input "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef" refs/heads/feat
+expect 2 "pre-push: unresolvable pushed object fails closed" guard
 
 # --- gitleaks (the pre-commit secret scan) ------------------------------------------------
 reset_repo
