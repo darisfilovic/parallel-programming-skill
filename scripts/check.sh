@@ -6,7 +6,7 @@
 # Every check must pass; a missing tool is a failure, not a skip.
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 cd "$root"
 
 failures=()
@@ -37,15 +37,20 @@ if [[ -z "${CI:-}" && "$(git config --get core.hooksPath || true)" != ".githooks
 fi
 
 files_of() { # $1 = name of the array to fill, rest = pathspecs; exits 2 if listing fails
+  # NUL-separated, so names with spaces or non-ASCII characters are passed as they are,
+  # not in git's C-quoted form (which linters would treat as a glob matching nothing).
   local -n _files="$1"
-  local out
+  local list
   shift
-  out="$(git ls-files -- "$@")" || {
+  list="$(mktemp)"
+  if ! git ls-files -z -- "$@" > "$list"; then
+    rm -f "$list"
     echo "check.sh: cannot list tracked files; refusing to pass" >&2
     exit 2
-  }
+  fi
   _files=()
-  [[ -z "$out" ]] || mapfile -t _files <<< "$out"
+  mapfile -d '' -t _files < "$list"
+  rm -f "$list"
 }
 md_files=() json_files=() workflow_files=() shell_files=()
 files_of md_files '*.md'
