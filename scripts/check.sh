@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# Local CI: the same checks the GitHub workflow runs. Run before every push
+# (the pre-push hook does this automatically).
+#
+# Usage: scripts/check.sh
+# Every check must pass; a missing tool is a failure, not a skip.
+set -euo pipefail
+
+root="$(git rev-parse --show-toplevel)"
+cd "$root"
+
+failures=()
+run() { # $1 = name, rest = command
+  local name="$1"; shift
+  printf '\n==> %s\n' "$name"
+  if "$@"; then
+    printf '    ok: %s\n' "$name"
+  else
+    printf '    FAILED: %s\n' "$name" >&2
+    failures+=("$name")
+  fi
+}
+
+require() {
+  local missing=()
+  for tool in "$@"; do
+    command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
+  done
+  if ((${#missing[@]})); then
+    echo "check.sh: missing required tools: ${missing[*]}" >&2
+    exit 1
+  fi
+}
+require git gitleaks shellcheck actionlint zizmor markdownlint-cli2 typos lychee jq claude
+
+mapfile -t md_files < <(git ls-files '*.md')
+mapfile -t json_files < <(git ls-files '*.json')
+mapfile -t workflow_files < <(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
+mapfile -t shell_files < <(
+  { git ls-files '*.sh' '.githooks/*'; } | sort -u
+)
+
+run "forbidden files" scripts/forbidden-files-check.sh
+run "privacy" scripts/privacy-check.sh --all
+run "hidden unicode" scripts/hidden-unicode-check.sh
+run "secrets (gitleaks, full history)" \
+  gitleaks git --no-banner --redact --log-level warn .
+check_commit_messages() {
+  local base
+  base="$(git merge-base HEAD origin/main 2>/dev/null || git merge-base HEAD main 2>/dev/null || true)"
+  if [[ -z "$base" ]]; then
+    echo "no main branch to compare against"
+    return 1
+  fi
+  if [[ "$base" == "$(git rev-parse HEAD)" ]]; then
+    # On main itself: check every commit message in the history.
+    scripts/commit-msg-check.sh --range HEAD
+  else
+    scripts/commit-msg-check.sh --range "$base..HEAD"
+  fi
+}
+
+check_exec_bits() {
+  local status=0 f
+  for f in "$@"; do
+    [[ -x "$f" ]] || { echo "not executable: $f"; status=1; }
+  done
+  return "$status"
+}
+
+check_json() {
+  local f
+  for f in "$@"; do
+    jq empty "$f" || return 1
+  done
+}
+
+run "commit messages" check_commit_messages
+
+if ((${#shell_files[@]})); then
+  run "shellcheck" shellcheck --severity=style -- "${shell_files[@]}"
+  run "executable bits on scripts and hooks" check_exec_bits "${shell_files[@]}"
+fi
+
+if ((${#json_files[@]})); then
+  run "json syntax" check_json "${json_files[@]}"
+fi
+if ((${#workflow_files[@]})); then
+  run "actionlint" actionlint -- "${workflow_files[@]}"
+  run "zizmor" zizmor --offline --persona=regular -- "${workflow_files[@]}"
+fi
+if ((${#md_files[@]})); then
+  run "markdownlint" markdownlint-cli2 -- "${md_files[@]}"
+  run "links (offline)" lychee --offline --no-progress --include-fragments -- "${md_files[@]}"
+fi
+run "typos" typos
+
+run "plugin validate" claude plugin validate --strict plugins/parallel
+run "marketplace validate" claude plugin validate --strict .
+
+if [[ -f examples/Makefile ]]; then
+  run "examples: build and test" make -C examples test
+fi
+
+printf '\n'
+if ((${#failures[@]})); then
+  echo "check.sh: ${#failures[@]} check(s) failed: ${failures[*]}" >&2
+  exit 1
+fi
+echo "check.sh: all checks passed"
