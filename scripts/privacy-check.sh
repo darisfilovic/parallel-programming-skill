@@ -51,11 +51,14 @@ cat > "$tmpdir/generic" <<'EOF'
 /Users/[A-Za-z][A-Za-z0-9._-]*/
 [A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
 EOF
-allow='noreply@github\.com|users\.noreply\.github\.com|@example\.(com|org)|/home/user/|/Users/user/|git@github\.com'
+# Allowed values, compared against each whole match (lowercased), never against the whole
+# line: a line with an allowed placeholder and a real path must still fail.
+allow='^(noreply@github\.com|[^@]+@users\.noreply\.github\.com|[^@]+@example\.(com|org)|git@github\.com|/home/user/|/users/user/)$'
 
-search() { # $1 = pattern file; prints matching lines; exit 2 if git grep fails
-  local out status=0
-  out="$(git grep -I -i -n -E -f "$1" "${targets[@]}" -- .)" || status=$?
+search() { # $1 = pattern file, then extra git grep flags; exit 2 if git grep fails
+  local file="$1" out status=0
+  shift
+  out="$(git grep -I -i -n -E "$@" -f "$file" "${targets[@]}" -- .)" || status=$?
   case "$status" in
     0) printf '%s\n' "$out" ;;
     1) ;;
@@ -74,8 +77,17 @@ if [[ -f .privacy-patterns ]]; then
     hits+="$(printf '%s\n' "$out" | cut -d: -f1-"$nfields")"$'\n'
   fi
 fi
-out="$(search "$tmpdir/generic")" || exit 2
-hits+="$(printf '%s\n' "$out" | grep -viE "$allow" | cut -d: -f1-"$nfields" || true)"
+# -o prints one line per match: <location>:<match>. The pattern is passed through ENVIRON
+# because awk -v would turn "\." into "." (any character).
+out="$(search "$tmpdir/generic" -o)" || exit 2
+hits+="$(printf '%s\n' "$out" | ALLOW="$allow" awk -F: -v n="$nfields" '
+  NF == 0 { next }
+  {
+    loc = $1
+    for (i = 2; i <= n; i++) loc = loc ":" $i
+    match_value = tolower(substr($0, length(loc) + 2))
+    if (match_value !~ ENVIRON["ALLOW"]) print loc
+  }')"
 
 hits="$(printf '%s\n' "$hits" | sed '/^$/d' | sort -u)"
 if [[ -n "$hits" ]]; then
