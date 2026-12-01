@@ -22,6 +22,7 @@ TYPOS_SHA256=3b13d1291281d39d01822e54035636487a7a0f228e70097899b1e33aeb0e7e93
 LYCHEE_VERSION=0.24.2
 LYCHEE_SHA256=1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
 ZIZMOR_VERSION=1.32.0
+ZIZMOR_SHA256=bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
 MARKDOWNLINT_CLI2_VERSION=0.24.1
 CLAUDE_CODE_VERSION=2.1.327
 
@@ -50,10 +51,11 @@ install_tar_binary \
 install_tar_binary \
   "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz" \
   "$LYCHEE_SHA256" lychee
+install_tar_binary \
+  "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
+  "$ZIZMOR_SHA256" zizmor
 
-# Python and npm tools pinned to exact versions; npm runs without install scripts.
-PIPX_HOME="$bin_dir/../pipx" PIPX_BIN_DIR="$bin_dir" \
-  pipx install --quiet "zizmor==${ZIZMOR_VERSION}"
+# npm tools pinned to exact versions; npm runs without install scripts.
 npm install --global --prefix "$work/npm" --cache "$work/npm-cache" \
   --ignore-scripts --no-audit --no-fund \
   "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" >/dev/null
