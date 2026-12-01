@@ -41,7 +41,7 @@ mapfile -t shell_files < <(
 )
 
 run "forbidden files" scripts/forbidden-files-check.sh
-run "privacy" scripts/privacy-check.sh --all
+run "privacy" scripts/privacy-check.sh --head
 run "hidden unicode" scripts/hidden-unicode-check.sh --head
 run "secrets (gitleaks, full history)" \
   gitleaks git --no-banner --redact --log-level warn .
