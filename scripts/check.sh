@@ -21,17 +21,20 @@ run() { # $1 = name, rest = command
   fi
 }
 
-require() {
-  local missing=()
-  for tool in "$@"; do
-    command -v "$tool" >/dev/null 2>&1 || missing+=("$tool")
-  done
-  if ((${#missing[@]})); then
-    echo "check.sh: missing required tools: ${missing[*]}" >&2
-    exit 1
-  fi
-}
-require git gitleaks shellcheck actionlint zizmor markdownlint-cli2 typos lychee jq claude
+# shellcheck source=scripts/lib.sh
+source scripts/lib.sh
+missing="$(missing_tools)"
+if [[ -n "$missing" ]]; then
+  echo "check.sh: missing required tools:" >&2
+  printf '%s\n' "$missing" | sed 's/^/  /' >&2
+  exit 1
+fi
+
+# The hooks are the first line of defense; warn loudly if they are not enabled.
+if [[ -z "${CI:-}" && "$(git config --get core.hooksPath || true)" != ".githooks" ]]; then
+  echo "check.sh: git hooks are not enabled; run scripts/setup-dev.sh" >&2
+  exit 1
+fi
 
 files_of() { # $1 = name of the array to fill, rest = pathspecs; exits 2 if listing fails
   local -n _files="$1"
@@ -89,8 +92,13 @@ check_json() {
 run "commit messages" check_commit_messages
 
 if ((${#shell_files[@]})); then
-  run "shellcheck" shellcheck --severity=style -- "${shell_files[@]}"
-  run "executable bits on scripts and hooks" check_exec_bits "${shell_files[@]}"
+  run "shellcheck" shellcheck --severity=style --external-sources -- "${shell_files[@]}"
+  # scripts/lib.sh is sourced, never executed, so it must not need an executable bit.
+  executables=()
+  for f in "${shell_files[@]}"; do
+    [[ "$f" == scripts/lib.sh ]] || executables+=("$f")
+  done
+  run "executable bits on scripts and hooks" check_exec_bits "${executables[@]}"
 fi
 
 if ((${#json_files[@]})); then
