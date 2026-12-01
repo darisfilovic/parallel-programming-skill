@@ -40,7 +40,7 @@ mapfile -t shell_files < <(
   { git ls-files '*.sh' '.githooks/*'; } | sort -u
 )
 
-run "forbidden files" scripts/forbidden-files-check.sh
+run "forbidden files" scripts/forbidden-files-check.sh --head
 run "privacy" scripts/privacy-check.sh --head
 run "hidden unicode" scripts/hidden-unicode-check.sh --head
 run "secrets (gitleaks, full history)" \
