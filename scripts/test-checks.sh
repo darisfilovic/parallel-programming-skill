@@ -159,7 +159,12 @@ done
 reset_repo; stage 'docs/é/vault.kdbx' 'x\n'; git commit -q -m "test: secret"
 expect 1 "forbidden: non-ASCII secret path committed at HEAD" $f --head
 git reset -q --hard HEAD~1
-for path in docs/normal.md .claude-plugin/extra.json scripts/new.sh; do
+for path in examples/core 'examples/core.12345'; do
+  reset_repo; stage "$path" 'x\n'
+  expect 1 "forbidden: core dump $path is rejected" $f --staged
+done
+for path in docs/normal.md .claude-plugin/extra.json scripts/new.sh \
+            examples/stencil/core.c src/core/engine.c include/core.hpp; do
   reset_repo; stage "$path" 'x\n'
   expect 0 "forbidden: $path is allowed" $f --staged
 done
