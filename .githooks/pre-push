@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# pre-push: never push to main; run the full local CI before any push.
+# pre-push: never push to main; run the full local CI on exactly what is being pushed.
 set -euo pipefail
 root="$(git rev-parse --show-toplevel)"
 
@@ -9,5 +9,11 @@ while read -r _local_ref _local_sha remote_ref _remote_sha; do
     exit 1
   fi
 done
+
+# Linters read the working tree, so it must match HEAD for the checks to cover the push.
+if ! git diff --quiet HEAD --; then
+  echo "pre-push: tracked files have uncommitted changes; commit or stash them first." >&2
+  exit 1
+fi
 
 "$root/scripts/check.sh"

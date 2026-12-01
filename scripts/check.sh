@@ -33,12 +33,22 @@ require() {
 }
 require git gitleaks shellcheck actionlint zizmor markdownlint-cli2 typos lychee jq claude
 
-mapfile -t md_files < <(git ls-files '*.md')
-mapfile -t json_files < <(git ls-files '*.json')
-mapfile -t workflow_files < <(git ls-files '.github/workflows/*.yml' '.github/workflows/*.yaml')
-mapfile -t shell_files < <(
-  { git ls-files '*.sh' '.githooks/*'; } | sort -u
-)
+files_of() { # $1 = name of the array to fill, rest = pathspecs; exits 2 if listing fails
+  local -n _files="$1"
+  local out
+  shift
+  out="$(git ls-files -- "$@")" || {
+    echo "check.sh: cannot list tracked files; refusing to pass" >&2
+    exit 2
+  }
+  _files=()
+  [[ -z "$out" ]] || mapfile -t _files <<< "$out"
+}
+md_files=() json_files=() workflow_files=() shell_files=()
+files_of md_files '*.md'
+files_of json_files '*.json'
+files_of workflow_files '.github/workflows/*.yml' '.github/workflows/*.yaml'
+files_of shell_files '*.sh' '.githooks/*'
 
 run "forbidden files" scripts/forbidden-files-check.sh --head
 run "privacy" scripts/privacy-check.sh --head
