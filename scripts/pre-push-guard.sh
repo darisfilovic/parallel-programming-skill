@@ -12,7 +12,7 @@
 # Exit status: 0 allowed, 1 refused, 2 the guard itself failed (fail closed).
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 cd "$root"
 
 refuse() { echo "pre-push: $*" >&2; exit 1; }

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
 # commit-msg: enforce Conventional Commits and forbid AI attribution.
 set -euo pipefail
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 exec "$root/scripts/commit-msg-check.sh" "$1"
