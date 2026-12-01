@@ -1,27 +1,27 @@
 #!/usr/bin/env bash
-# Regression tests for the check scripts, including their failure modes.
+# Regression tests for the check scripts and git hooks, including their failure modes.
 #
 # Each case states the exit status it expects:
 #   0  clean input passes
 #   1  a planted violation is caught
-#   2  a broken scan (simulated git failure, bad pattern) fails closed
+#   2  a broken scan (simulated git failure, bad input, corrupt repository) fails closed
+# Cases that print results also assert that no personal value leaks into the output.
 #
-# Runs in a throwaway repository under a temp dir and never touches the real repository.
+# Runs in throwaway repositories under a temp dir and never touches the real repository.
 # Usage: scripts/test-checks.sh
 set -euo pipefail
 
 src="$(git rev-parse --show-toplevel)"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+trap 'chmod -R u+rwx "$work" 2>/dev/null; rm -rf "$work"' EXIT
 
 # --- Throwaway repository, isolated from the user's git configuration -------------------
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+unset CI # check.sh behaves differently under CI; tests set it explicitly where needed
 repo="$work/repo"
-mkdir -p "$repo/scripts"
-for script in lib.sh hidden-unicode-check.sh privacy-check.sh forbidden-files-check.sh \
-              commit-msg-check.sh pre-push-guard.sh; do
-  cp "$src/scripts/$script" "$repo/scripts/$script"
-done
+mkdir -p "$repo"
+cp -R "$src/scripts" "$repo/scripts"
+cp -R "$src/.githooks" "$repo/.githooks"
 cp "$src/.gitignore" "$repo/.gitignore"
 cd "$repo"
 git init -q -b main
@@ -33,15 +33,20 @@ git config commit.gpgsign false
 at='@'
 personal='zzpersonal''zz'
 real_path="/ho""me/alice/src"
+dotted_path="/ho""me/alice.smith/src"
 real_mac_path="/Us""ers/alice/Desktop"
+win_path='C:''\Users\alice\Desktop'
+win_placeholder='C:''\Users\user\Desktop'
 real_email="bob${at}corp.io"
 fake_noreply_email="a${at}usersxnoreplyxgithub.com"
 
-printf '%s\n' '# test personal pattern' "$personal" > .privacy-patterns # gitignored
-git add .gitignore scripts
+printf '%s\n' '# test personal pattern' "$personal" > "$work/privacy-patterns"
+cp "$work/privacy-patterns" .privacy-patterns # gitignored
+git add .gitignore scripts .githooks
 git commit -q -m "chore: init"
 
-# A git wrapper that fails one chosen subcommand, to test fail-closed behavior.
+# A git wrapper that fails one chosen subcommand with git's own fatal status (128), so a
+# script's explicit exit 2 is distinguishable from the wrapper's status passing through.
 shim="$work/shim"
 mkdir -p "$shim"
 real_git="$(command -v git)"
@@ -49,7 +54,7 @@ cat > "$shim/git" <<EOF
 #!/usr/bin/env bash
 if [[ -n "\${FAIL_GIT_SUBCMD:-}" && "\${1:-}" == "\$FAIL_GIT_SUBCMD" ]]; then
   echo "shim: simulated failure of git \$1" >&2
-  exit 2
+  exit 128
 fi
 exec "$real_git" "\$@"
 EOF
@@ -75,9 +80,23 @@ expect() { # $1 = expected exit status, $2 = description, rest = command
     sed 's/^/      /' "$work/out"
   fi
 }
-reset_repo() { # back to the initial commit, keeping the gitignored pattern file
+refute_output() { # $1 = description, rest = strings that must not appear in the last output
+  local desc="$1" s leaked=0
+  shift
+  for s in "$@"; do
+    if grep -qF -- "$s" "$work/out"; then leaked=1; fi
+  done
+  if ((leaked)); then
+    failed=$((failed + 1))
+    echo "FAIL: $desc (a matched value appears in the output)"
+  else
+    passed=$((passed + 1))
+  fi
+}
+reset_repo() { # back to a clean tree with the test pattern file in place
   git reset -q --hard
-  git clean -q -f -d -x -e .privacy-patterns
+  git clean -q -f -d -x
+  cp "$work/privacy-patterns" .privacy-patterns
 }
 stage() { # $1 = path, $2 = content (printf format)
   mkdir -p "$(dirname "$1")"
@@ -85,38 +104,61 @@ stage() { # $1 = path, $2 = content (printf format)
   printf "$2" > "$1"
   git add -f -- "$1"
 }
+commit_file() { # $1 = path, $2 = content (printf format); commits it without hooks
+  stage "$1" "$2"
+  git commit -q -m "test: fixture"
+}
 msg() { # $1 = commit message; prints the path of a message file
   printf '%s\n' "$1" > "$work/msg"
   echo "$work/msg"
 }
+with_broken_head() { # runs a command while HEAD points at a corrupt ref
+  local saved status=0
+  saved="$(git rev-parse HEAD)"
+  printf 'garbage\n' > .git/refs/heads/main
+  "$@" || status=$?
+  printf '%s\n' "$saved" > .git/refs/heads/main
+  return "$status"
+}
+in_dir() { # $1 = directory, rest = command run there in a subshell
+  local dir="$1"
+  shift
+  (cd "$dir" && "$@")
+}
+init_main="$(git rev-parse HEAD)"
 
 # --- hidden-unicode-check -----------------------------------------------------------------
 u=scripts/hidden-unicode-check.sh
-reset_repo; stage a.md 'clean text\n'
-expect 0 "unicode: clean staged file" $u --staged
-reset_repo; stage a.md 'a\xe2\x80\x8bb\n'
-expect 1 "unicode: staged zero-width space" $u --staged
-reset_repo; stage a.md 'x\xe2\x80\xaey\n'
-expect 1 "unicode: staged bidi override" $u --staged
-reset_repo; stage a.md 'bell\x07\n'
-expect 1 "unicode: staged control character" $u --staged
+reset_repo; stage a.md 'clean text, accents \xc3\xa9, em dash \xe2\x80\x94, emoji \xf0\x9f\x98\x80\n'
+expect 0 "unicode: ordinary non-ASCII text passes" $u --staged
+for case in 'zero-width space:\xe2\x80\x8b' 'bidi override U+202E:\xe2\x80\xae' \
+            'bidi isolate U+2067:\xe2\x81\xa7' 'BOM U+FEFF:\xef\xbb\xbf' \
+            'soft hyphen:\xc2\xad' 'tag character U+E0041:\xf3\xa0\x81\x81' \
+            'arabic letter mark U+061C:\xd8\x9c' 'line separator U+2028:\xe2\x80\xa8' \
+            'C1 control U+009B:\xc2\x9b' 'variation selector U+FE0F:\xef\xb8\x8f' \
+            'hangul filler U+3164:\xe3\x85\xa4' 'escape character:\x1b[8m' 'bell:\x07'; do
+  reset_repo; stage a.md "a${case#*:}b\n"
+  expect 1 "unicode: ${case%%:*} is caught" $u --staged
+done
 reset_repo; stage a.md 'a\xe2\x80\x8bb\n'; printf 'ab\n' > a.md
 expect 1 "unicode: hidden char in index, clean working tree" $u --staged
 reset_repo; stage a.md 'clean\n'; printf 'a\xe2\x80\x8bb\n' > a.md
 expect 0 "unicode: clean index, dirty working tree" $u --staged
-reset_repo; stage a.md 'a\xe2\x80\x8bb\n'; git commit -q -m "test: hidden"
+reset_repo; commit_file a.md 'a\xe2\x80\x8bb\n'
 expect 1 "unicode: hidden char committed at HEAD" $u --head
-git reset -q --hard HEAD~1
-reset_repo; stage a.md 'clean\n'
+git reset -q --hard "$init_main"
 reset_repo; stage .gitattributes '*.md binary\n'; stage a.md 'a\xe2\x80\x8bb\n'
 expect 1 "unicode: .gitattributes binary does not hide a file" $u --staged
 reset_repo; stage a.md '\x00\nx\xe2\x80\xaey\n'
 expect 1 "unicode: a NUL byte does not hide a file" $u --staged
 reset_repo; stage logo.png 'a\xe2\x80\x8bb\n'
 expect 0 "unicode: listed binary formats are excluded" $u --staged
-reset_repo; stage a.md 'clean\n'
+reset_repo
+expect 0 "unicode: clean HEAD" $u --head
 expect 2 "unicode: git grep failure fails closed" broken_git grep $u --staged
 expect 2 "unicode: git grep failure fails closed (HEAD)" broken_git grep $u --head
+expect 2 "unicode: corrupt HEAD fails closed" with_broken_head $u --head
+expect 2 "unicode: unknown argument" $u --bogus
 
 # --- privacy-check ------------------------------------------------------------------------
 p=scripts/privacy-check.sh
@@ -124,13 +166,17 @@ reset_repo; stage a.txt 'nothing personal\n'
 expect 0 "privacy: clean staged file" $p --staged
 reset_repo; stage a.txt "built by $personal\n"
 expect 1 "privacy: personal pattern" $p --staged
-reset_repo; stage a.txt "log in $real_path\n"
-expect 1 "privacy: home path" $p --staged
-reset_repo; stage a.txt "open $real_mac_path\n"
-expect 1 "privacy: macOS home path" $p --staged
-reset_repo; stage a.txt "contact $real_email\n"
-expect 1 "privacy: email address" $p --staged
-reset_repo; stage a.txt 'see /home/user/x, /Users/user/y, a@example.com, noreply@github.com\n'
+refute_output "privacy: personal value is not printed" "$personal"
+for value in "$real_path" "$dotted_path" "$real_mac_path" "$real_email"; do
+  reset_repo; stage a.txt "x $value y\n"
+  expect 1 "privacy: $value is caught" $p --staged
+  refute_output "privacy: $value is not printed" "alice" "corp.io"
+done
+reset_repo; printf 'x %s y\n' "$win_path" > a.txt; git add a.txt
+expect 1 "privacy: Windows home path is caught" $p --staged
+refute_output "privacy: Windows path is not printed" "alice"
+reset_repo; printf 'see %s, /home/user/x, /Users/user/y, a@example.com, noreply@github.com\n' \
+  "$win_placeholder" > a.txt; git add a.txt
 expect 0 "privacy: allowlisted placeholders only" $p --staged
 reset_repo; stage a.txt "clone git${at}github.com:x/y.git into $real_path\n"
 expect 1 "privacy: allowlisted value does not hide a real path on the same line" $p --staged
@@ -146,31 +192,67 @@ reset_repo; stage .gitattributes '*.txt binary\n'; stage a.txt "$personal\n"
 expect 1 "privacy: .gitattributes binary does not hide a file" $p --staged
 reset_repo; stage a.txt "\x00\n$real_path\n"
 expect 1 "privacy: a NUL byte does not hide a file" $p --staged
+# --head is the mode check.sh and CI use.
+reset_repo; commit_file a.txt "contact $real_email\n"
+expect 1 "privacy: --head catches committed data" $p --head
+refute_output "privacy: --head does not print the value" "corp.io"
+git reset -q --hard "$init_main"
+reset_repo; commit_file a.txt 'see /home/user/x and a@example.com\n'
+expect 0 "privacy: --head accepts allowlisted placeholders" $p --head
+git reset -q --hard "$init_main"
+# CI has no .privacy-patterns file: the generic patterns must still work.
+reset_repo; mv .privacy-patterns "$work/pp"
+commit_file a.txt "log in $real_path\n"
+expect 1 "privacy: generic patterns work without .privacy-patterns" $p --head
+git reset -q --hard "$init_main"
+expect 0 "privacy: clean HEAD without .privacy-patterns" $p --head
+printf '# only comments\n\n' > .privacy-patterns
+expect 0 "privacy: comments-only .privacy-patterns" $p --head
+mv "$work/pp" .privacy-patterns
 reset_repo; stage a.txt 'clean\n'
 expect 2 "privacy: git grep failure fails closed" broken_git grep $p --staged
-reset_repo; cp .privacy-patterns "$work/pp"; printf '([unclosed\n' >> .privacy-patterns
+reset_repo
+expect 2 "privacy: git grep failure fails closed (HEAD)" broken_git grep $p --head
+cp .privacy-patterns "$work/pp"; printf '([unclosed\n' >> .privacy-patterns
 expect 2 "privacy: invalid personal pattern fails closed" $p --head
 cp "$work/pp" .privacy-patterns
-reset_repo; stage a.txt "$personal\n"; git commit -q -m "test: personal"
+if ((EUID != 0)); then
+  chmod 000 .privacy-patterns
+  expect 2 "privacy: unreadable .privacy-patterns fails closed" $p --head
+  chmod 600 .privacy-patterns
+fi
+reset_repo; commit_file a.txt "$personal\n"
 git rm -q a.txt; git commit -q -m "test: remove personal"
 expect 0 "privacy: data removed from HEAD passes --head" $p --head
 expect 1 "privacy: data still in history fails --history" $p --history
 expect 2 "privacy: rev-list failure fails closed" broken_git rev-list $p --history
-git reset -q --hard HEAD~2
+git reset -q --hard "$init_main"
+expect 2 "privacy: corrupt HEAD fails closed" with_broken_head $p --head
+expect 2 "privacy: unknown argument" $p --bogus
 
 # --- forbidden-files-check ----------------------------------------------------------------
 f=scripts/forbidden-files-check.sh
-for path in CLAUDE.md WORKLOG.md .claude/settings.local.json materials/book.pdf \
-            .privacy-patterns credentials-prod.json id_rsa_backup sub/.env.local \
-            deploy/server.key build/out.o prod.env deploy_id_ed25519 'docs/é/vault.kdbx' \
-            'my secret.pem'; do
+forbidden_paths=(
+  CLAUDE.md CLAUDE.local.md WORKLOG.md .claude/settings.local.json materials/book.pdf
+  credentials-prod.json credentials.json id_rsa_backup sub/.env.local .netrc x.p12
+  deploy/server.key prod.env deploy_id_ed25519 'docs/é/vault.kdbx' 'my secret.pem'
+  $'a\xff/vault.kdbx' $'prod\xff.env'
+)
+for path in "${forbidden_paths[@]}" build/out.o .privacy-patterns; do
   reset_repo
   if [[ "$path" == .privacy-patterns ]]; then git add -f .privacy-patterns; else stage "$path" 'x\n'; fi
   expect 1 "forbidden: $path is rejected even when force-added" $f --staged
 done
-reset_repo; stage 'docs/é/vault.kdbx' 'x\n'; git commit -q -m "test: secret"
+# Layer 2 on its own: the built-in list must work even with an empty .gitignore.
+reset_repo; : > .gitignore; git add .gitignore; git commit -q -m "test: empty gitignore"
+for path in "${forbidden_paths[@]}"; do
+  reset_repo; stage "$path" 'x\n'
+  expect 1 "forbidden: $path is rejected by the built-in list alone" $f --staged
+done
+git reset -q --hard "$init_main"
+reset_repo; commit_file 'docs/é/vault.kdbx' 'x\n'
 expect 1 "forbidden: non-ASCII secret path committed at HEAD" $f --head
-git reset -q --hard HEAD~1
+git reset -q --hard "$init_main"
 for path in examples/core 'examples/core.12345'; do
   reset_repo; stage "$path" 'x\n'
   expect 1 "forbidden: core dump $path is rejected" $f --staged
@@ -180,9 +262,32 @@ for path in docs/normal.md .claude-plugin/extra.json scripts/new.sh \
   reset_repo; stage "$path" 'x\n'
   expect 0 "forbidden: $path is allowed" $f --staged
 done
+reset_repo; stage lib/foo.so 'x\n'; sed -i '/^\*\.so$/d' .gitignore
+expect 2 "forbidden: unstaged .gitignore edit cannot weaken --staged" $f --staged
 reset_repo; stage docs/normal.md 'x\n'
 expect 2 "forbidden: check-ignore failure fails closed" broken_git check-ignore $f --staged
 expect 2 "forbidden: ls-files failure fails closed" broken_git ls-files $f --staged
+expect 2 "forbidden: diff failure fails closed" broken_git diff $f --staged
+reset_repo
+expect 0 "forbidden: clean HEAD" $f --head
+expect 2 "forbidden: ls-tree failure fails closed" broken_git ls-tree $f --head
+expect 2 "forbidden: corrupt HEAD fails closed" with_broken_head $f --head
+expect 2 "forbidden: unknown argument" $f --bogus
+
+# --- empty repository (before the first commit) -------------------------------------------
+empty="$work/empty"
+git init -q -b main "$empty"
+(
+  cd "$empty"
+  cp -R "$repo/scripts" scripts
+  cp "$repo/.gitignore" .gitignore
+  printf 'x\n' > CLAUDE.md
+  git add -f CLAUDE.md
+)
+expect 1 "empty repo: forbidden file staged before the first commit" \
+  in_dir "$empty" scripts/forbidden-files-check.sh --staged
+expect 0 "empty repo: --head with no commits" in_dir "$empty" scripts/forbidden-files-check.sh --head
+expect 0 "empty repo: privacy --history with no commits" in_dir "$empty" scripts/privacy-check.sh --history
 
 # --- commit-msg-check ---------------------------------------------------------------------
 c=scripts/commit-msg-check.sh
@@ -195,23 +300,54 @@ expect 1 "commit-msg: header over 72 characters" $c "$(msg "feat: $(printf 'x%.0
 expect 1 "commit-msg: co-author trailer" $c "$(msg $'feat: x\n\nCo-Authored-By: Someone <a@example.com>')"
 expect 1 "commit-msg: assistant mention" $c "$(msg 'docs: written with Claude')"
 expect 1 "commit-msg: generated-with line" $c "$(msg $'docs: x\n\nGenerated with some tool')"
-expect 0 "commit-msg: valid range" $c --range HEAD
-expect 2 "commit-msg: invalid range fails closed" $c --range does-not-exist..HEAD
-git commit -q --allow-empty -m "bad message"
-expect 1 "commit-msg: bad message in range" $c --range HEAD~1..HEAD
-git reset -q --hard HEAD~1
-scissors='# ------------------------ >8 ------------------------'
+expect 1 "commit-msg: robot emoji" $c "$(msg $'docs: x \xf0\x9f\xa4\x96')"
+expect 1 "commit-msg: zero-width space inside an attribution" \
+  $c "$(msg $'feat: x\n\nCo\xe2\x80\x8b-Authored-By: Cl\xe2\x80\x8baude')"
 expect 0 "commit-msg: comment lines before the header are skipped" \
   $c "$(msg $'# template comment\nfeat: add x')"
 expect 1 "commit-msg: attribution in a comment line is still rejected" \
   $c "$(msg $'feat: add x\n\n# Co-Authored-By: Someone <a@example.com>')"
-expect 0 "commit-msg: verbose diff below the scissors line is ignored" \
-  $c "$(msg "feat: add x"$'\n'"$scissors"$'\n'"+anthropic and claude in a diff line")"
-expect 1 "commit-msg: attribution above the scissors line is rejected" \
-  $c "$(msg "feat: add x"$'\n\n'"Generated with a tool"$'\n'"$scissors")"
+scissors='# ------------------------ >8 ------------------------'
+guard_line='# Do not modify or remove the line above.'
+expect 0 "commit-msg: git commit -v diff below the scissors block is ignored" \
+  $c "$(msg "feat: add x"$'\n'"$scissors"$'\n'"$guard_line"$'\n'"+anthropic and claude in a diff")"
+expect 1 "commit-msg: a hand-typed scissors line does not hide text" \
+  $c "$(msg "feat: add x"$'\n\n'"$scissors"$'\n'"Co-Authored-By: Someone")"
+expect 1 "commit-msg: attribution above the scissors block is rejected" \
+  $c "$(msg "feat: add x"$'\n\n'"Generated with a tool"$'\n'"$scissors"$'\n'"$guard_line")"
+git config core.commentChar ';'
+expect 0 "commit-msg: custom comment character" \
+  $c "$(msg $'; comment\nfeat: add x\n; ------------------------ >8 ------------------------\n; Do not modify or remove the line above.\n+claude')"
+git config --unset core.commentChar
+# A large verbose diff must not break the hook (no SIGPIPE exit 141).
+big_diff="$(seq -f '+line of a large diff %g' 1 6000)"
+expect 0 "commit-msg: large git commit -v message" \
+  $c "$(msg "feat: add x"$'\n'"$scissors"$'\n'"$guard_line"$'\n'"$big_diff")"
+expect 0 "commit-msg: valid range" $c --range HEAD
+expect 0 "commit-msg: empty range" $c --range HEAD..HEAD
+expect 2 "commit-msg: invalid range fails closed" $c --range does-not-exist..HEAD
+expect 2 "commit-msg: git log failure fails closed" broken_git log $c --range HEAD
+expect 2 "commit-msg: no arguments" $c
+expect 2 "commit-msg: --range without a range" $c --range
+git commit -q --allow-empty -m "bad message"
+expect 1 "commit-msg: bad message in range" $c --range HEAD~1..HEAD
+git reset -q --hard "$init_main"
 git commit -q --allow-empty --cleanup=verbatim -m $'feat: add x\n\n# Co-Authored-By: Someone <a@example.com>'
 expect 1 "commit-msg: verbatim comment attribution is rejected in --range" $c --range HEAD~1..HEAD
-git reset -q --hard HEAD~1
+git reset -q --hard "$init_main"
+# A message far larger than a pipe buffer, with the attribution near the top.
+{ printf 'feat: add x\n\nCo-Authored-By: Someone\n\n'; seq -f 'filler %g' 1 40000; } > "$work/big-msg"
+git commit -q --allow-empty -F "$work/big-msg"
+expect 1 "commit-msg: attribution in a very large message" $c --range HEAD~1..HEAD
+git reset -q --hard "$init_main"
+# Merge commits: the header rule is skipped, the attribution scan is not.
+git switch -q -c side; git commit -q --allow-empty -m "feat: side"; git switch -q main
+git merge -q --no-ff side -m "Merge branch 'side'"
+expect 0 "commit-msg: clean merge commit" $c --range "$init_main..HEAD"
+git reset -q --hard "$init_main"
+git merge -q --no-ff side -m $'Merge branch \'side\'\n\nCo-Authored-By: Someone'
+expect 1 "commit-msg: attribution in a merge commit" $c --range "$init_main..HEAD"
+git reset -q --hard "$init_main"; git branch -q -D side
 
 # --- pre-push-guard -----------------------------------------------------------------------
 g=scripts/pre-push-guard.sh
@@ -220,6 +356,7 @@ push_input() { # $1 = local sha, $2 = remote ref
   printf 'refs/heads/feat %s %s %s\n' "$1" "$2" "$zeros" > "$work/push"
 }
 guard() { "$g" < "$work/push"; }
+broken_guard() { broken_git "$1" "$g" < "$work/push"; }
 reset_repo
 push_input "$(git rev-parse HEAD)" refs/heads/feat
 expect 0 "pre-push: HEAD of a feature branch on a clean tree" guard
@@ -228,7 +365,7 @@ expect 1 "pre-push: push to main" guard
 git commit -q --allow-empty -m "test: second"
 push_input "$(git rev-parse HEAD~1)" refs/heads/feat
 expect 1 "pre-push: pushed commit is not HEAD" guard
-git reset -q --hard HEAD~1
+git reset -q --hard "$init_main"
 push_input "$zeros" refs/heads/feat
 expect 0 "pre-push: deleting a remote branch" guard
 push_input "$(git rev-parse HEAD)" refs/heads/feat
@@ -236,7 +373,12 @@ printf 'x\n' > untracked.md
 expect 1 "pre-push: untracked file" guard
 reset_repo; printf 'changed\n' >> scripts/lib.sh
 expect 1 "pre-push: uncommitted change to a tracked file" guard
-reset_repo; git tag -a v0.0.0-test -m "test tag"
+reset_repo; printf 'changed\n' >> scripts/lib.sh; git add scripts/lib.sh
+expect 1 "pre-push: staged but uncommitted change" guard
+reset_repo
+expect 2 "pre-push: ls-files failure fails closed" broken_guard ls-files
+expect 2 "pre-push: rev-parse failure fails closed" broken_guard rev-parse
+git tag -a v0.0.0-test -m "test tag"
 push_input "$(git rev-parse v0.0.0-test)" refs/tags/v0.0.0-test
 expect 0 "pre-push: annotated tag pointing at HEAD" guard
 git tag -d v0.0.0-test >/dev/null
@@ -249,8 +391,67 @@ token="ghp_$(LC_ALL=C tr -dc 'A-Za-z0-9' < /dev/urandom | head -c 36 || true)"
 stage leak.txt "token = \"$token\"\n"
 expect 1 "gitleaks: random GitHub token in staged file" \
   gitleaks git --staged --no-banner --redact --log-level error .
+refute_output "gitleaks: the token is redacted in the output" "$token"
 reset_repo; stage ok.txt 'nothing secret here\n'
 expect 0 "gitleaks: clean staged file" gitleaks git --staged --no-banner --log-level error .
+
+# --- check.sh and setup-dev.sh ------------------------------------------------------------
+reset_repo
+expect 1 "check.sh: a missing required tool" env PATH=/usr/bin:/bin scripts/check.sh
+expect 1 "check.sh: git hooks not enabled" scripts/check.sh
+setup="$work/setup"
+git clone -q "$repo" "$setup"
+hooks_path_is_set() { [[ "$(git config --get core.hooksPath)" == .githooks ]]; }
+expect 0 "setup-dev: finds the required tools" in_dir "$setup" scripts/setup-dev.sh
+expect 0 "setup-dev: enables the hooks" in_dir "$setup" hooks_path_is_set
+
+# --- ci-install-tools.sh: a download with the wrong checksum must not be installed ---------
+fake_curl="$work/fake-curl"
+mkdir -p "$fake_curl"
+cat > "$fake_curl/curl" <<'EOF'
+#!/usr/bin/env bash
+while (($#)); do
+  if [[ "$1" == -o ]]; then printf 'tampered\n' > "$2"; shift; fi
+  shift
+done
+EOF
+chmod +x "$fake_curl/curl"
+expect 1 "ci-install-tools: checksum mismatch aborts the install" \
+  env PATH="$fake_curl:$PATH" scripts/ci-install-tools.sh "$work/ci-bin"
+expect 1 "ci-install-tools: nothing is installed after a mismatch" test -e "$work/ci-bin/gitleaks"
+
+# --- git hooks end to end -----------------------------------------------------------------
+hooked="$work/hooked"
+remote="$work/remote.git"
+git clone -q "$repo" "$hooked"
+git init -q --bare "$remote"
+cp .privacy-patterns "$hooked/.privacy-patterns"
+in_hooked() { (cd "$hooked" && "$@"); }
+in_hooked git config user.name "Test"
+in_hooked git config user.email "test@example.com"
+in_hooked git config commit.gpgsign false
+in_hooked git config core.hooksPath .githooks
+in_hooked git remote set-url origin "$remote"
+printf 'x\n' > "$hooked/a.md"; in_hooked git add a.md
+expect 1 "hooks: commit on main is blocked" in_hooked git commit -q -m "feat: x"
+in_hooked git switch -q -c feat
+expect 0 "hooks: clean commit on a branch" in_hooked git commit -q -m "feat: add a"
+printf 'x\n' > "$hooked/CLAUDE.md"; in_hooked git add -f CLAUDE.md
+expect 1 "hooks: force-added private file is blocked" in_hooked git commit -q -m "feat: add notes"
+in_hooked git rm -q --cached CLAUDE.md; rm "$hooked/CLAUDE.md"
+printf 'y\n' >> "$hooked/a.md"; in_hooked git add a.md
+expect 1 "hooks: non-conventional message is blocked" in_hooked git commit -q -m "added stuff"
+printf 'x\xe2\x80\xaey\n' > "$hooked/a.md"
+expect 1 "hooks: bidi character via commit -a is blocked" in_hooked git commit -q -a -m "feat: change a"
+in_hooked git checkout -q -- a.md
+# pre-push runs the guard and then check.sh; replace check.sh with a stub to test the hook.
+printf '#!/usr/bin/env bash\nexit 0\n' > "$hooked/scripts/check.sh"
+in_hooked git commit -q -a -m "test: stub check script" >/dev/null
+expect 0 "hooks: push of the checked-out branch" in_hooked git push -q origin feat
+expect 1 "hooks: push to main is blocked" in_hooked git push -q origin feat:main
+printf '#!/usr/bin/env bash\nexit 1\n' > "$hooked/scripts/check.sh"
+in_hooked git commit -q -a -m "test: failing check script" >/dev/null
+expect 1 "hooks: failing check.sh blocks the push" in_hooked git push -q origin feat
 
 echo "test-checks: $passed passed, $failed failed"
 ((failed == 0))
