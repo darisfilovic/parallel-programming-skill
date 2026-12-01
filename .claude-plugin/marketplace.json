@@ -1,0 +1,14 @@
+{
+  "name": "parallel-programming-skill",
+  "description": "Parallel and high-performance programming plugins for Claude Code",
+  "owner": {
+    "name": "darisfilovic"
+  },
+  "plugins": [
+    {
+      "name": "parallel",
+      "source": "./plugins/parallel",
+      "description": "Expert guidance for parallel and high-performance programming: C, C++, Fortran, SIMD, OpenMP, MPI, CUDA, OpenCL, profiling and performance models"
+    }
+  ]
+}
