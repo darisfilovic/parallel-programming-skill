@@ -150,11 +150,15 @@ git reset -q --hard HEAD~2
 f=scripts/forbidden-files-check.sh
 for path in CLAUDE.md WORKLOG.md .claude/settings.local.json materials/book.pdf \
             .privacy-patterns credentials-prod.json id_rsa_backup sub/.env.local \
-            deploy/server.key build/out.o; do
+            deploy/server.key build/out.o prod.env deploy_id_ed25519 'docs/é/vault.kdbx' \
+            'my secret.pem'; do
   reset_repo
   if [[ "$path" == .privacy-patterns ]]; then git add -f .privacy-patterns; else stage "$path" 'x\n'; fi
   expect 1 "forbidden: $path is rejected even when force-added" $f --staged
 done
+reset_repo; stage 'docs/é/vault.kdbx' 'x\n'; git commit -q -m "test: secret"
+expect 1 "forbidden: non-ASCII secret path committed at HEAD" $f --head
+git reset -q --hard HEAD~1
 for path in docs/normal.md .claude-plugin/extra.json scripts/new.sh; do
   reset_repo; stage "$path" 'x\n'
   expect 0 "forbidden: $path is allowed" $f --staged
