@@ -27,6 +27,22 @@ On older versions, add the marketplace first:
 /plugin install parallel@parallel-programming-skill
 ```
 
+## Development
+
+After cloning, enable the git hooks and check the required tools:
+
+```sh
+scripts/setup-dev.sh
+```
+
+Git only runs hooks from `.githooks/` after this step sets `core.hooksPath`. The hooks block:
+
+- commits to `main`;
+- private files, personal data, hidden Unicode and secrets in staged content;
+- commit messages that are not Conventional Commits.
+
+Before every push, the `pre-push` hook runs `scripts/check.sh`, the same checks CI runs.
+
 ## License
 
 [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attributions.

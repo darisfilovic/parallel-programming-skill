@@ -47,14 +47,19 @@ callgrind.out.*
 cachegrind.out.*
 massif.out.*
 vgcore.*
+# Core dumps ("core", "core.<pid>"), but not directories or sources such as core.c
 core
-core.*
+!core/
+core.[0-9]*
 *.nsys-rep
 *.ncu-rep
 *.qdrep
 *.sqlite
 perf.data
 perf.data.old
+
+# --- Tool installs ------------------------------------------------------------
+node_modules/
 
 # --- Eval run output ----------------------------------------------------------
 **/evals/results/

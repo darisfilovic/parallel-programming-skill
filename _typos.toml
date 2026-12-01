@@ -2,6 +2,7 @@
 [files]
 extend-exclude = [
   "LICENSE",
+  "package-lock.json",
   "CLAUDE.md",
   "WORKLOG.md",
   ".claude/",

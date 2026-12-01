@@ -22,8 +22,7 @@ TYPOS_SHA256=3b13d1291281d39d01822e54035636487a7a0f228e70097899b1e33aeb0e7e93
 LYCHEE_VERSION=0.24.2
 LYCHEE_SHA256=1f4e0ef7f6554a6ed33dd7ac144fb2e1bbed98598e7af973042fc5cd43951c9a
 ZIZMOR_VERSION=1.32.0
-MARKDOWNLINT_CLI2_VERSION=0.24.1
-CLAUDE_CODE_VERSION=2.1.327
+ZIZMOR_SHA256=bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
 
 fetch() { # $1 = url, $2 = expected sha256, $3 = output file
   curl --proto '=https' --tlsv1.2 -sSfL --retry 3 -o "$3" "$1"
@@ -50,21 +49,23 @@ install_tar_binary \
 install_tar_binary \
   "https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-gnu.tar.gz" \
   "$LYCHEE_SHA256" lychee
+install_tar_binary \
+  "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
+  "$ZIZMOR_SHA256" zizmor
 
-# Python and npm tools pinned to exact versions; npm runs without install scripts.
-PIPX_HOME="$bin_dir/../pipx" PIPX_BIN_DIR="$bin_dir" \
-  pipx install --quiet "zizmor==${ZIZMOR_VERSION}"
-npm install --global --prefix "$work/npm" --cache "$work/npm-cache" \
-  --ignore-scripts --no-audit --no-fund \
-  "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}" "@anthropic-ai/claude-code@${CLAUDE_CODE_VERSION}" >/dev/null
-# Keep the npm prefix alive after this script exits by moving it next to the bin dir.
-npm_prefix="$bin_dir/../npm-tools"
-rm -rf "$npm_prefix"
-mv "$work/npm" "$npm_prefix"
-ln -sf "$npm_prefix/bin/markdownlint-cli2" "$bin_dir/markdownlint-cli2"
+# npm tools come from tools/package-lock.json: npm ci installs exactly the locked versions
+# and verifies every package (transitive ones included) against its integrity hash.
+# Install scripts never run. Bump versions in tools/package.json and regenerate the lock with:
+#   (cd tools && npm install --package-lock-only --ignore-scripts)
+tools_src="$(cd "$(dirname "$0")/../tools" && pwd)"
+npm_dir="$bin_dir/../npm-tools"
+rm -rf "$npm_dir"
+mkdir -p "$npm_dir"
+cp "$tools_src/package.json" "$tools_src/package-lock.json" "$npm_dir/"
+(cd "$npm_dir" && npm ci --ignore-scripts --no-audit --no-fund --cache "$work/npm-cache" >/dev/null)
+ln -sf "$npm_dir/node_modules/.bin/markdownlint-cli2" "$bin_dir/markdownlint-cli2"
 # With --ignore-scripts the claude-code postinstall (which only copies the native binary
 # over a placeholder) does not run, so link the platform package's binary directly.
-ln -sf "$npm_prefix/lib/node_modules/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude" \
-  "$bin_dir/claude"
+ln -sf "$npm_dir/node_modules/@anthropic-ai/claude-code-linux-x64/claude" "$bin_dir/claude"
 
 echo "ci-install-tools: installed into $bin_dir"
