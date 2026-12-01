@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# commit-msg: enforce Conventional Commits and forbid AI attribution.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+exec "$root/scripts/commit-msg-check.sh" "$1"
