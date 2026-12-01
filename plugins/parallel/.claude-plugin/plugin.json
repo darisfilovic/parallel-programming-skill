@@ -1,0 +1,12 @@
+{
+  "name": "parallel",
+  "displayName": "Parallel Programming",
+  "version": "0.0.1",
+  "description": "Expert guidance for parallel and high-performance programming: C, C++, Fortran, SIMD, OpenMP, MPI, CUDA, OpenCL, profiling and performance models",
+  "author": {
+    "name": "darisfilovic"
+  },
+  "repository": "https://github.com/darisfilovic/parallel-programming-skill",
+  "license": "Apache-2.0",
+  "keywords": ["hpc", "parallel", "openmp", "mpi", "cuda", "opencl", "simd", "performance"]
+}

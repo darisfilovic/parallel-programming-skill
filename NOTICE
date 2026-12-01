@@ -1,0 +1,13 @@
+parallel-programming-skill
+Copyright 2026 darisfilovic
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Portions of the example code (marked in the source files that contain them) are
+adapted from the companion code of the book "Parallel and High Performance
+Computing" by Robert Robey and Yuliana Zamora, Manning Publications:
+  https://github.com/essentialsofparallelcomputing
+  Copyright 2019-2021 Robert Robey, Yuliana Zamora, and Manning Publications
+  Licensed under the Apache License, Version 2.0
+
+The text of the book is not reproduced in this project.

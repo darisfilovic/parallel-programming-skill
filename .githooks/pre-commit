@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# pre-commit: fast, offline checks on staged content.
+set -euo pipefail
+root="$(git rev-parse --show-toplevel)"
+
+branch="$(git symbolic-ref --short -q HEAD || true)"
+if [[ "$branch" == "main" ]]; then
+  echo "pre-commit: committing directly to main is not allowed. Create a branch first." >&2
+  exit 1
+fi
+
+"$root/scripts/forbidden-files-check.sh" --staged
+"$root/scripts/privacy-check.sh" --staged
+"$root/scripts/hidden-unicode-check.sh" --staged
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed" >&2
+  exit 1
+fi
+gitleaks git --staged --no-banner --redact --log-level warn "$root"

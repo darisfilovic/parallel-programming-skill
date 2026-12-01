@@ -1,0 +1,9 @@
+# Spell checking with typos: https://github.com/crate-ci/typos
+[files]
+extend-exclude = [
+  "LICENSE",
+  "CLAUDE.md",
+  "WORKLOG.md",
+  ".claude/",
+  "materials/",
+]
