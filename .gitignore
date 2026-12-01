@@ -1,0 +1,67 @@
+# --- Private, local-only files (never committed) ---------------------------
+# Personal working instructions and session log
+/CLAUDE.md
+/CLAUDE.local.md
+/WORKLOG.md
+# Claude Code local settings, rules and worktrees
+/.claude/
+# Copyrighted course/book material and lab tasks
+/materials/
+# Personal patterns used by the privacy pre-commit check
+/.privacy-patterns
+
+# --- Secrets (defense in depth; these should never exist in the tree) -------
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+
+# --- Build artifacts ----------------------------------------------------------
+build/
+build-*/
+*.o
+*.obj
+*.a
+*.so
+*.dylib
+*.mod
+*.smod
+*.ptx
+*.cubin
+*.fatbin
+*.exe
+*.out
+a.out
+
+# --- Profiling and tool output ------------------------------------------------
+gmon.out
+*.gcda
+*.gcno
+*.gcov
+callgrind.out.*
+cachegrind.out.*
+massif.out.*
+vgcore.*
+core
+core.*
+*.nsys-rep
+*.ncu-rep
+*.qdrep
+*.sqlite
+perf.data
+perf.data.old
+
+# --- Eval run output ----------------------------------------------------------
+**/evals/results/
+
+# --- Editors and OS -----------------------------------------------------------
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
