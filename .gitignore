@@ -56,6 +56,9 @@ core.*
 perf.data
 perf.data.old
 
+# --- Tool installs ------------------------------------------------------------
+node_modules/
+
 # --- Eval run output ----------------------------------------------------------
 **/evals/results/
 
