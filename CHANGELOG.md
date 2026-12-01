@@ -26,7 +26,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   file from them.
 - The pre-push hook refuses pushes the checks do not cover: commits other than HEAD, and
   uncommitted or untracked files.
-- The commit-message check scans comment lines for attribution and ignores the
-  `git commit -v` diff.
+- The commit-message check scans comment lines and merge commits for attribution, rejects
+  invisible characters, ignores only git's exact `git commit -v` block, and no longer misses
+  attribution in very large messages.
+- The hidden-Unicode scan covers all format characters, including the Unicode tag characters
+  used for ASCII smuggling, plus C1 controls, line separators and variation selectors.
+- Forbidden-name matching works on paths that are not valid UTF-8. `--staged` refuses to run
+  while `.gitignore` has unstaged changes.
+- The privacy scan catches home paths with dots and Windows profile paths.
+- A corrupt HEAD or a missing repository fails closed instead of passing.
 - CI installs every tool with integrity verification: SHA-256 for release binaries, and a
   committed npm lockfile.
