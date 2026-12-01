@@ -6,6 +6,15 @@
 # shellcheck disable=SC2034 # used by the scripts that source this file
 REQUIRED_TOOLS=(git gitleaks shellcheck actionlint zizmor markdownlint-cli2 typos lychee jq claude)
 
+# Content scans read every tracked file as text (git grep -a), so neither .gitattributes
+# nor a NUL byte can hide a file from them. Only these binary formats are excluded.
+# shellcheck disable=SC2034 # used by the scripts that source this file
+BINARY_PATHSPECS=(
+  ':(exclude,icase)*.png' ':(exclude,icase)*.jpg' ':(exclude,icase)*.jpeg'
+  ':(exclude,icase)*.gif' ':(exclude,icase)*.webp' ':(exclude,icase)*.ico'
+  ':(exclude,icase)*.pdf'
+)
+
 missing_tools() { # prints the required tools that are not on PATH
   local tool
   for tool in "${REQUIRED_TOOLS[@]}"; do

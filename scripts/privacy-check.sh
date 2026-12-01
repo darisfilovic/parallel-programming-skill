@@ -20,6 +20,8 @@ set -euo pipefail
 mode="${1:---head}"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
+# shellcheck source=scripts/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 fail() { echo "privacy-check: $*; refusing to pass" >&2; exit 2; }
 
@@ -58,7 +60,7 @@ allow='^(noreply@github\.com|[^@]+@users\.noreply\.github\.com|[^@]+@example\.(c
 search() { # $1 = pattern file, then extra git grep flags; exit 2 if git grep fails
   local file="$1" out status=0
   shift
-  out="$(git grep -I -i -n -E "$@" -f "$file" "${targets[@]}" -- .)" || status=$?
+  out="$(git grep -a -i -n -E "$@" -f "$file" "${targets[@]}" -- . "${BINARY_PATHSPECS[@]}")" || status=$?
   case "$status" in
     0) printf '%s\n' "$out" ;;
     1) ;;

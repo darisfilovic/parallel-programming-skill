@@ -15,6 +15,8 @@ export LC_ALL=C.UTF-8
 mode="${1:---head}"
 root="$(git rev-parse --show-toplevel)"
 cd "$root"
+# shellcheck source=scripts/lib.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
 case "$mode" in
   --staged) target=(--cached) ;;
@@ -34,7 +36,7 @@ esac
 pattern='[\x{00AD}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'
 
 status=0
-hits="$(git grep -I -n -P -e "$pattern" "${target[@]}" -- .)" || status=$?
+hits="$(git grep -a -n -P -e "$pattern" "${target[@]}" -- . "${BINARY_PATHSPECS[@]}")" || status=$?
 
 case "$status" in
   0)

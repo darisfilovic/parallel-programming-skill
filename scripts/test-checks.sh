@@ -18,7 +18,8 @@ trap 'rm -rf "$work"' EXIT
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 repo="$work/repo"
 mkdir -p "$repo/scripts"
-for script in hidden-unicode-check.sh privacy-check.sh forbidden-files-check.sh commit-msg-check.sh; do
+for script in lib.sh hidden-unicode-check.sh privacy-check.sh forbidden-files-check.sh \
+              commit-msg-check.sh; do
   cp "$src/scripts/$script" "$repo/scripts/$script"
 done
 cp "$src/.gitignore" "$repo/.gitignore"
@@ -107,6 +108,13 @@ reset_repo; stage a.md 'a\xe2\x80\x8bb\n'; git commit -q -m "test: hidden"
 expect 1 "unicode: hidden char committed at HEAD" $u --head
 git reset -q --hard HEAD~1
 reset_repo; stage a.md 'clean\n'
+reset_repo; stage .gitattributes '*.md binary\n'; stage a.md 'a\xe2\x80\x8bb\n'
+expect 1 "unicode: .gitattributes binary does not hide a file" $u --staged
+reset_repo; stage a.md '\x00\nx\xe2\x80\xaey\n'
+expect 1 "unicode: a NUL byte does not hide a file" $u --staged
+reset_repo; stage logo.png 'a\xe2\x80\x8bb\n'
+expect 0 "unicode: listed binary formats are excluded" $u --staged
+reset_repo; stage a.md 'clean\n'
 expect 2 "unicode: git grep failure fails closed" broken_git grep $u --staged
 expect 2 "unicode: git grep failure fails closed (HEAD)" broken_git grep $u --head
 
@@ -134,6 +142,10 @@ reset_repo; stage a.txt "$personal git${at}github.com\n"
 expect 1 "privacy: personal patterns ignore the allowlist" $p --staged
 reset_repo; stage a.txt 'clean\n'; printf '%s\n' "$personal" > a.txt
 expect 0 "privacy: --staged reads the index, not the working tree" $p --staged
+reset_repo; stage .gitattributes '*.txt binary\n'; stage a.txt "$personal\n"
+expect 1 "privacy: .gitattributes binary does not hide a file" $p --staged
+reset_repo; stage a.txt "\x00\n$real_path\n"
+expect 1 "privacy: a NUL byte does not hide a file" $p --staged
 reset_repo; stage a.txt 'clean\n'
 expect 2 "privacy: git grep failure fails closed" broken_git grep $p --staged
 reset_repo; cp .privacy-patterns "$work/pp"; printf '([unclosed\n' >> .privacy-patterns
