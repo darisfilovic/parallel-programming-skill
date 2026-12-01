@@ -12,11 +12,24 @@ header_re="^(${types})(\([a-z0-9._/-]+\))?!?: [^ ].*$"
 # `.claude-plugin` is a required directory name, so it is allowed in messages.
 forbidden_re='co-authored-by|generated with|claude|anthropic|🤖'
 
-check_message() { # $1 = label, stdin = message
-  local label="$1" msg header
-  # Drop comment lines (git commit template) before checking.
-  msg="$(grep -v '^#' || true)"
-  header="$(printf '%s\n' "$msg" | head -n1)"
+check_message() { # $1 = label, $2 = hook | range, stdin = message
+  local label="$1" mode="$2" msg header cc scissors
+  msg="$(cat)"
+  if [[ "$mode" == hook ]]; then
+    # The hook sees the raw message file. Everything below git's scissors line is the
+    # `git commit -v` diff, not the message.
+    cc="$(git config --get core.commentChar || true)"
+    [[ -n "$cc" && "$cc" != auto ]] || cc='#'
+    scissors="$cc ------------------------ >8 ------------------------"
+    msg="$(printf '%s\n' "$msg" | awk -v s="$scissors" '$0 == s { exit } { print }')"
+    # The header is the first non-empty line that is not a comment.
+    header="$(printf '%s\n' "$msg" | awk -v c="$cc" 'index($0, c) != 1 && NF { print; exit }')"
+  else
+    # A committed message is final: nothing in it is a comment.
+    header="$(printf '%s\n' "$msg" | head -n1)"
+  fi
+  # The attribution scan covers every line, comments included: with --cleanup=verbatim a
+  # comment line stays in the committed message.
 
   if ! [[ "$header" =~ $header_re ]]; then
     echo "commit-msg: $label: header must follow Conventional Commits, e.g." >&2
@@ -48,9 +61,9 @@ if [[ "${1:-}" == "--range" ]]; then
       echo "commit-msg: cannot read commit $sha; refusing to pass" >&2
       exit 2
     fi
-    printf '%s\n' "$body" | check_message "${sha:0:12}" || status=1
+    printf '%s\n' "$body" | check_message "${sha:0:12}" range || status=1
   done <<< "$shas"
   exit "$status"
 fi
 
-check_message "message" < "${1:?usage: $0 <message-file>}"
+check_message "message" hook < "${1:?usage: $0 <message-file>}"

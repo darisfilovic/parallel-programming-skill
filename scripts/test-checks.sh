@@ -200,6 +200,18 @@ expect 2 "commit-msg: invalid range fails closed" $c --range does-not-exist..HEA
 git commit -q --allow-empty -m "bad message"
 expect 1 "commit-msg: bad message in range" $c --range HEAD~1..HEAD
 git reset -q --hard HEAD~1
+scissors='# ------------------------ >8 ------------------------'
+expect 0 "commit-msg: comment lines before the header are skipped" \
+  $c "$(msg $'# template comment\nfeat: add x')"
+expect 1 "commit-msg: attribution in a comment line is still rejected" \
+  $c "$(msg $'feat: add x\n\n# Co-Authored-By: Someone <a@example.com>')"
+expect 0 "commit-msg: verbose diff below the scissors line is ignored" \
+  $c "$(msg "feat: add x"$'\n'"$scissors"$'\n'"+anthropic and claude in a diff line")"
+expect 1 "commit-msg: attribution above the scissors line is rejected" \
+  $c "$(msg "feat: add x"$'\n\n'"Generated with a tool"$'\n'"$scissors")"
+git commit -q --allow-empty --cleanup=verbatim -m $'feat: add x\n\n# Co-Authored-By: Someone <a@example.com>'
+expect 1 "commit-msg: verbatim comment attribution is rejected in --range" $c --range HEAD~1..HEAD
+git reset -q --hard HEAD~1
 
 # --- pre-push-guard -----------------------------------------------------------------------
 g=scripts/pre-push-guard.sh
