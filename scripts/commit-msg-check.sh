@@ -36,10 +36,20 @@ check_message() { # $1 = label, stdin = message
 
 if [[ "${1:-}" == "--range" ]]; then
   range="${2:?usage: $0 --range <rev-range>}"
+  # List first, so an invalid range fails closed (exit 2) instead of checking nothing.
+  if ! shas="$(git rev-list --no-merges "$range")"; then
+    echo "commit-msg: cannot list commits in range '$range'; refusing to pass" >&2
+    exit 2
+  fi
   status=0
   while read -r sha; do
-    git log -1 --format=%B "$sha" | check_message "${sha:0:12}" || status=1
-  done < <(git rev-list --no-merges "$range")
+    [[ -n "$sha" ]] || continue
+    if ! body="$(git log -1 --format=%B "$sha")"; then
+      echo "commit-msg: cannot read commit $sha; refusing to pass" >&2
+      exit 2
+    fi
+    printf '%s\n' "$body" | check_message "${sha:0:12}" || status=1
+  done <<< "$shas"
   exit "$status"
 fi
 
