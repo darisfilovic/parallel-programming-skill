@@ -1,69 +1,112 @@
 #!/usr/bin/env bash
 # Validate a commit message file (or, with --range A..B, every commit message in a range).
-#   - first line: Conventional Commits, at most 72 characters
+#   - header: Conventional Commits, at most 72 characters (merge commits are exempt)
 #   - no AI attribution or mention of an AI assistant as author
+#   - no invisible, bidi or control characters (they could hide an attribution line)
 #
 # Usage: scripts/commit-msg-check.sh <message-file>
 #        scripts/commit-msg-check.sh --range <rev-range>
+#
+# Exit status: 0 valid, 1 invalid message, 2 the check itself failed (fail closed).
 set -euo pipefail
+# PCRE needs a UTF-8 locale for code points above 0xFF (HIDDEN_CHARS_PCRE).
+export LC_ALL=C.UTF-8
+
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
+# shellcheck source=scripts/lib.sh
+source "$root/scripts/lib.sh"
 
 types='feat|fix|docs|test|ci|chore|refactor|perf|build|style|revert'
 header_re="^(${types})(\([a-z0-9._/-]+\))?!?: [^ ].*$"
 # `.claude-plugin` is a required directory name, so it is allowed in messages.
 forbidden_re='co-authored-by|generated with|claude|anthropic|🤖'
 
-check_message() { # $1 = label, $2 = hook | range, stdin = message
-  local label="$1" mode="$2" msg header cc scissors
-  msg="$(cat)"
+fail() { echo "commit-msg: $*; refusing to pass" >&2; exit 2; }
+
+# grep with an explicit status: 0 match, 1 no match, anything else is an error. Input comes
+# from a here-string, never a pipe, so an early exit cannot turn into SIGPIPE (141).
+matches() { # $1 = grep flags, $2 = pattern, $3 = text
+  local status=0
+  grep -q "$1" -e "$2" <<< "$3" || status=$?
+  case "$status" in
+    0) return 0 ;;
+    1) return 1 ;;
+    *) fail "grep failed (exit $status)" ;;
+  esac
+}
+
+check_message() { # $1 = label, $2 = hook | range | merge, $3 = message
+  local label="$1" mode="$2" msg="$3" header cc scissors guard
   if [[ "$mode" == hook ]]; then
-    # The hook sees the raw message file. Everything below git's scissors line is the
-    # `git commit -v` diff, not the message.
     cc="$(git config --get core.commentChar || true)"
     [[ -n "$cc" && "$cc" != auto ]] || cc='#'
+    # `git commit -v` appends the diff below a scissors line followed by git's own notice.
+    # Cut only that exact two-line block, so a hand-typed scissors line in a -m message
+    # cannot hide text from the scan.
     scissors="$cc ------------------------ >8 ------------------------"
-    msg="$(printf '%s\n' "$msg" | awk -v s="$scissors" '$0 == s { exit } { print }')"
+    guard="$cc Do not modify or remove the line above."
+    msg="$(awk -v s="$scissors" -v g="$guard" '
+      cut { next }
+      prev_is_scissors && $0 == g { cut = 1; next }
+      prev_is_scissors { print held }
+      $0 == s { prev_is_scissors = 1; held = $0; next }
+      { prev_is_scissors = 0; print }
+      END { if (prev_is_scissors && !cut) print held }' <<< "$msg")" ||
+      fail "cannot parse the message"
     # The header is the first non-empty line that is not a comment.
-    header="$(printf '%s\n' "$msg" | awk -v c="$cc" 'index($0, c) != 1 && NF { print; exit }')"
+    header="$(awk -v c="$cc" 'index($0, c) != 1 && NF { print; found = 1 } found { exit }' \
+      <<< "$msg")" || fail "cannot parse the message"
   else
     # A committed message is final: nothing in it is a comment.
-    header="$(printf '%s\n' "$msg" | head -n1)"
+    header="${msg%%$'\n'*}"
   fi
-  # The attribution scan covers every line, comments included: with --cleanup=verbatim a
-  # comment line stays in the committed message.
 
-  if ! [[ "$header" =~ $header_re ]]; then
-    echo "commit-msg: $label: header must follow Conventional Commits, e.g." >&2
-    echo "  feat(openmp): add false-sharing reference" >&2
-    echo "  allowed types: ${types//|/, }" >&2
+  if [[ "$mode" != merge ]]; then
+    if ! [[ "$header" =~ $header_re ]]; then
+      echo "commit-msg: $label: header must follow Conventional Commits, e.g." >&2
+      echo "  feat(openmp): add false-sharing reference" >&2
+      echo "  allowed types: ${types//|/, }" >&2
+      return 1
+    fi
+    if ((${#header} > 72)); then
+      echo "commit-msg: $label: header is ${#header} characters (max 72)" >&2
+      return 1
+    fi
+  fi
+  if matches -P "$HIDDEN_CHARS_PCRE" "$msg"; then
+    echo "commit-msg: $label: invisible, bidi or control characters are not allowed" >&2
     return 1
   fi
-  if ((${#header} > 72)); then
-    echo "commit-msg: $label: header is ${#header} characters (max 72)" >&2
-    return 1
-  fi
-  if printf '%s\n' "$msg" | sed -E 's/\.claude-plugin//g' | grep -qiE "$forbidden_re"; then
+  # Every line is scanned, comments included: with --cleanup=verbatim a comment line stays
+  # in the committed message.
+  if matches -iE "$forbidden_re" "${msg//.claude-plugin/}"; then
     echo "commit-msg: $label: AI attribution or assistant mention is not allowed" >&2
     return 1
   fi
 }
 
-if [[ "${1:-}" == "--range" ]]; then
-  range="${2:?usage: $0 --range <rev-range>}"
-  # List first, so an invalid range fails closed (exit 2) instead of checking nothing.
-  if ! shas="$(git rev-list --no-merges "$range")"; then
-    echo "commit-msg: cannot list commits in range '$range'; refusing to pass" >&2
-    exit 2
-  fi
+usage() { echo "usage: $0 <message-file> | --range <rev-range>" >&2; exit 2; }
+(($# >= 1)) || usage
+
+if [[ "$1" == "--range" ]]; then
+  (($# == 2)) || usage
+  range="$2"
+  # List first, so an invalid range fails closed instead of checking nothing. Merge
+  # commits are included: their messages are scanned for attribution too.
+  shas="$(git rev-list "$range")" || fail "cannot list commits in range '$range'"
   status=0
   while read -r sha; do
     [[ -n "$sha" ]] || continue
-    if ! body="$(git log -1 --format=%B "$sha")"; then
-      echo "commit-msg: cannot read commit $sha; refusing to pass" >&2
-      exit 2
-    fi
-    printf '%s\n' "$body" | check_message "${sha:0:12}" range || status=1
+    body="$(git log -1 --format=%B "$sha")" || fail "cannot read commit $sha"
+    parents="$(git rev-list --parents -n 1 "$sha")" || fail "cannot read parents of $sha"
+    mode=range
+    [[ "$parents" == *" "*" "* ]] && mode=merge
+    check_message "${sha:0:12}" "$mode" "$body" || status=1
   done <<< "$shas"
   exit "$status"
 fi
 
-check_message "message" hook < "${1:?usage: $0 <message-file>}"
+(($# == 1)) || usage
+file="$1"
+msg="$(cat -- "$file")" || fail "cannot read $file"
+check_message "message" hook "$msg"

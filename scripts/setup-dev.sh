@@ -5,7 +5,7 @@
 # Usage: scripts/setup-dev.sh
 set -euo pipefail
 
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 cd "$root"
 # shellcheck source=scripts/lib.sh
 source scripts/lib.sh

@@ -13,15 +13,18 @@ set -euo pipefail
 export LC_ALL=C.UTF-8
 
 mode="${1:---head}"
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 cd "$root"
 # shellcheck source=scripts/lib.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "$root/scripts/lib.sh"
+
+fail() { echo "hidden-unicode-check: $*; refusing to pass" >&2; exit 2; }
 
 case "$mode" in
   --staged) target=(--cached) ;;
   --head)
-    if ! git rev-parse --verify --quiet HEAD >/dev/null; then
+    head="$(head_commit_or_unborn)" || fail "cannot resolve HEAD"
+    if [[ -z "$head" ]]; then
       echo "hidden-unicode-check: OK (no commits yet)"
       exit 0
     fi
@@ -30,10 +33,8 @@ case "$mode" in
   *) echo "usage: $0 [--staged | --head]" >&2; exit 2 ;;
 esac
 
-# U+00AD soft hyphen, U+180E, U+200B-U+200F zero-width/marks, U+202A-U+202E bidi embeddings,
-# U+2060-U+2064 invisible operators, U+2066-U+2069 bidi isolates, U+FEFF BOM/ZWNBSP,
-# plus C0 controls except \t \n \r, and DEL.
-pattern='[\x{00AD}\x{180E}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2060}-\x{2064}\x{2066}-\x{2069}\x{FEFF}]|[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]'
+# The character classes are documented in scripts/lib.sh (HIDDEN_CHARS_PCRE).
+pattern="$HIDDEN_CHARS_PCRE"
 
 status=0
 hits="$(git grep -a -n -P -e "$pattern" "${target[@]}" -- . "${BINARY_PATHSPECS[@]}")" || status=$?

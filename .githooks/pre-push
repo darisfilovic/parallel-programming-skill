@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pre-push: refuse pushes the checks cannot cover, then run the full local CI.
 set -euo pipefail
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 
 "$root/scripts/pre-push-guard.sh"
 "$root/scripts/check.sh"

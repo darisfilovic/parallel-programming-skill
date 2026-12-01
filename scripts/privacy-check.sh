@@ -18,17 +18,18 @@
 set -euo pipefail
 
 mode="${1:---head}"
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 cd "$root"
 # shellcheck source=scripts/lib.sh
-source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+source "$root/scripts/lib.sh"
 
 fail() { echo "privacy-check: $*; refusing to pass" >&2; exit 2; }
 
 case "$mode" in
   --staged) targets=(--cached) ;;
   --head)
-    if ! git rev-parse --verify --quiet HEAD >/dev/null; then
+    head="$(head_commit_or_unborn)" || fail "cannot resolve HEAD"
+    if [[ -z "$head" ]]; then
       echo "privacy-check: OK (no commits yet)"
       exit 0
     fi
@@ -49,13 +50,14 @@ tmpdir="$(mktemp -d)"
 trap 'rm -rf "$tmpdir"' EXIT
 
 cat > "$tmpdir/generic" <<'EOF'
-/home/[a-z_][a-z0-9_-]*/
+/home/[A-Za-z_][A-Za-z0-9._-]*/
 /Users/[A-Za-z][A-Za-z0-9._-]*/
+[A-Za-z]:\\Users\\[^\\/]+\\
 [A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}
 EOF
 # Allowed values, compared against each whole match (lowercased), never against the whole
 # line: a line with an allowed placeholder and a real path must still fail.
-allow='^(noreply@github\.com|[^@]+@users\.noreply\.github\.com|[^@]+@example\.(com|org)|git@github\.com|/home/user/|/users/user/)$'
+allow='^(noreply@github\.com|[^@]+@users\.noreply\.github\.com|[^@]+@example\.(com|org)|git@github\.com|/home/user/|/users/user/|[a-z]:\\users\\user\\)$'
 
 search() { # $1 = pattern file, then extra git grep flags; exit 2 if git grep fails
   local file="$1" out status=0
