@@ -50,6 +50,7 @@ files_of json_files '*.json'
 files_of workflow_files '.github/workflows/*.yml' '.github/workflows/*.yaml'
 files_of shell_files '*.sh' '.githooks/*'
 
+run "check scripts regression tests" scripts/test-checks.sh
 run "forbidden files" scripts/forbidden-files-check.sh --head
 run "privacy" scripts/privacy-check.sh --head
 run "hidden unicode" scripts/hidden-unicode-check.sh --head
