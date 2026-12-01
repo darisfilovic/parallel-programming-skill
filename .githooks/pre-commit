@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # pre-commit: fast, offline checks on staged content.
 set -euo pipefail
-root="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)" || { echo "${0##*/}: not inside a git repository; refusing to pass" >&2; exit 2; }
 
 branch="$(git symbolic-ref --short -q HEAD || true)"
 if [[ "$branch" == "main" ]]; then
