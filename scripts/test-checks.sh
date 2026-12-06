@@ -412,6 +412,17 @@ expect 0 "eval-regex: samples graded as expected (llm graders and results/ skipp
   node "$er" "$ev/evals" "$ev/samples.json"
 eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["foo"]}}'
 expect 1 "eval-regex: a wrongly graded sample is caught" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["food"], "fail": ["bar"]}}'
+expect 1 "eval-regex: a wrongly failed pass sample is caught" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}, "c1/judge": {"pass": ["x"], "fail": ["y"]}}'
+expect 1 "eval-regex: samples for a non-regex grader are caught" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+printf 'not a case\n' > "$ev/evals/notes.txt"
+mkdir -p "$ev/evals/.hidden"
+expect 0 "eval-regex: files and dot entries at the evals root are skipped" \
+  node "$er" "$ev/evals" "$ev/samples.json"
 eval_fixture "$regex_word" '{}'
 expect 1 "eval-regex: a regex grader without samples is caught" \
   node "$er" "$ev/evals" "$ev/samples.json"
@@ -438,6 +449,20 @@ expect 2 "eval-regex: an unparsable frontmatter line fails closed" \
   node "$er" "$ev/evals" "$ev/samples.json"
 eval_fixture 'type: regexp\npattern: "foo"' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
 expect 2 "eval-regex: an unknown grader type fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "\\d+"' '{"c1/r": {"pass": ["1"], "fail": ["x"]}}'
+expect 2 "eval-regex: an invalid YAML escape fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "foo"\nflags: y' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: an unsupported flag fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: a regex grader without a pattern fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+printf 'type: regex\npattern: "foo"\n' > "$ev/evals/c1/graders/r.md"
+expect 2 "eval-regex: a grader without frontmatter fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '[]'
+expect 2 "eval-regex: a samples file that is not an object fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
 eval_fixture "$regex_word" '{"c1/r": '
 expect 2 "eval-regex: invalid samples JSON fails closed" node "$er" "$ev/evals" "$ev/samples.json"
 eval_fixture "$regex_word" '{"c1/r": {"pass": [1], "fail": ["food"]}}'
