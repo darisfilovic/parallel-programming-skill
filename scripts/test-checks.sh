@@ -295,6 +295,14 @@ reset_repo
 expect 0 "commit-msg: conventional header" $c "$(msg 'feat(openmp): add false-sharing reference')"
 expect 0 "commit-msg: breaking-change marker" $c "$(msg 'fix(mpi)!: change halo exchange API')"
 expect 0 "commit-msg: .claude-plugin path is allowed" $c "$(msg 'chore: update .claude-plugin manifest')"
+expect 0 "commit-msg: the .claude directory name is allowed" \
+  $c "$(msg $'fix: skip reserved directories\n\nSkips `.git`, `.claude`, `node_modules` and .claude/rules.')"
+expect 1 "commit-msg: claude.ai is still rejected" $c "$(msg $'docs: x\n\nSee claude.ai for details.')"
+expect 1 "commit-msg: a capitalized .Claude is still rejected" $c "$(msg $'docs: x\n\nWritten by .Claude here.')"
+expect 1 "commit-msg: .claude followed by a word part is still rejected" \
+  $c "$(msg $'docs: x\n\nMade with .claude-code tools.')"
+expect 1 "commit-msg: .claude does not hide a later mention" \
+  $c "$(msg $'docs: x\n\nUpdate .claude/ and thank Claude.')"
 expect 1 "commit-msg: non-conventional header" $c "$(msg 'added stuff')"
 expect 1 "commit-msg: header over 72 characters" $c "$(msg "feat: $(printf 'x%.0s' {1..70})")"
 expect 1 "commit-msg: co-author trailer" $c "$(msg $'feat: x\n\nCo-Authored-By: Someone <a@example.com>')"

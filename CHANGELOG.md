@@ -21,6 +21,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The commit-message scan allows the `.claude` directory name, as it already allowed
+  `.claude-plugin`, so a merge commit that names it no longer fails CI on main.
 - The regex grader check finds eval cases the way the eval runner does (dot-named and nested
   cases, case.yaml), reads only an unambiguous frontmatter subset, checks only tracked files,
   and no longer skips itself when the suite directory is missing.
