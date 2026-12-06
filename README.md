@@ -43,6 +43,19 @@ Git only runs hooks from `.githooks/` after this step sets `core.hooksPath`. The
 
 Before every push, the `pre-push` hook runs `scripts/check.sh`, the same checks CI runs.
 
+### Evals
+
+The eval suite lives in `plugins/parallel/evals/`, one directory per case. Each case has a
+`prompt.md` and graders in `graders/`. Run it locally; each run uses your own model quota, so it
+never runs in CI:
+
+```sh
+claude plugin eval plugins/parallel                     # all cases, with and without the plugin
+claude plugin eval plugins/parallel --case 'mpi-*' --runs 1
+```
+
+Results go to `plugins/parallel/evals/results/`, which git ignores.
+
 ## License
 
 [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attributions.
