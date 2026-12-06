@@ -4,7 +4,7 @@
 # Tools that scripts/check.sh needs. scripts/ci-install-tools.sh installs the pinned CI
 # versions; locally they come from the OS package manager or the tools/ lockfile.
 # shellcheck disable=SC2034 # used by the scripts that source this file
-REQUIRED_TOOLS=(git gitleaks shellcheck actionlint zizmor markdownlint-cli2 typos lychee jq claude)
+REQUIRED_TOOLS=(git gitleaks shellcheck actionlint zizmor markdownlint-cli2 typos lychee jq node claude)
 
 # Content scans read every tracked file as text (git grep -a), so neither .gitattributes
 # nor a NUL byte can hide a file from them. Only these binary formats are excluded.

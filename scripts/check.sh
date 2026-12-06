@@ -119,6 +119,11 @@ if ((${#md_files[@]})); then
 fi
 run "typos" typos
 
+if [[ -d plugins/parallel/evals ]]; then
+  run "eval regex graders" node scripts/eval-regex-check.mjs plugins/parallel/evals \
+    tests/eval-regex-samples.json
+fi
+
 run "plugin validate" claude plugin validate --strict plugins/parallel
 run "marketplace validate" claude plugin validate --strict .
 

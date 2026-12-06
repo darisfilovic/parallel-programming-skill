@@ -395,6 +395,85 @@ refute_output "gitleaks: the token is redacted in the output" "$token"
 reset_repo; stage ok.txt 'nothing secret here\n'
 expect 0 "gitleaks: clean staged file" gitleaks git --staged --no-banner --log-level error .
 
+# --- eval-regex-check.mjs -----------------------------------------------------------------
+ev="$work/evalcheck"
+er="scripts/eval-regex-check.mjs"
+eval_fixture() { # $1 = grader frontmatter body, $2 = samples JSON; writes a one-case suite
+  rm -rf "${ev:?}"
+  mkdir -p "$ev/evals/c1/graders" "$ev/evals/results/x/graders"
+  printf -- '---\n%b\n---\n' "$1" > "$ev/evals/c1/graders/r.md"
+  printf -- '---\ntype: llm\n---\n\nAny text.\n' > "$ev/evals/c1/graders/judge.md"
+  printf -- '---\ntype: regex\npattern: "unsampled"\n---\n' > "$ev/evals/results/x/graders/r.md"
+  printf '%s\n' "$2" > "$ev/samples.json"
+}
+regex_word='type: regex\npattern: "\\\\bfoo\\\\b"'
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+expect 0 "eval-regex: samples graded as expected (llm graders and results/ skipped)" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["foo"]}}'
+expect 1 "eval-regex: a wrongly graded sample is caught" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["food"], "fail": ["bar"]}}'
+expect 1 "eval-regex: a wrongly failed pass sample is caught" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}, "c1/judge": {"pass": ["x"], "fail": ["y"]}}'
+expect 1 "eval-regex: samples for a non-regex grader are caught" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+printf 'not a case\n' > "$ev/evals/notes.txt"
+mkdir -p "$ev/evals/.hidden"
+expect 0 "eval-regex: files and dot entries at the evals root are skipped" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{}'
+expect 1 "eval-regex: a regex grader without samples is caught" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": []}}'
+expect 1 "eval-regex: one-sided samples are caught" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}, "c9/gone": {"pass": ["x"], "fail": ["y"]}}'
+expect 1 "eval-regex: a stale samples entry is caught" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "foo"\nmatch: not_contains' '{"c1/r": {"pass": ["bar"], "fail": ["a foo"]}}'
+expect 0 "eval-regex: not_contains inverts the match" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "o"\nmatch: count:2' '{"c1/r": {"pass": ["foo"], "fail": ["fooo"]}}'
+expect 0 "eval-regex: count:N needs exactly N matches" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "^x"\nflags: im' '{"c1/r": {"pass": ["a\nX"], "fail": ["a x"]}}'
+expect 0 "eval-regex: flags are applied" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "(foo"' '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+expect 2 "eval-regex: an invalid regex fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "foo"\nmatch: fuzzy' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: an unknown match mode fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "foo"\ntarget: trace' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: an unsupported target fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "foo' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: a broken quoted value fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\n- pattern foo' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: an unparsable frontmatter line fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regexp\npattern: "foo"' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: an unknown grader type fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "\\d+"' '{"c1/r": {"pass": ["1"], "fail": ["x"]}}'
+expect 2 "eval-regex: an invalid YAML escape fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex\npattern: "foo"\nflags: y' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: an unsupported flag fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture 'type: regex' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
+expect 2 "eval-regex: a regex grader without a pattern fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+printf 'type: regex\npattern: "foo"\n' > "$ev/evals/c1/graders/r.md"
+expect 2 "eval-regex: a grader without frontmatter fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '[]'
+expect 2 "eval-regex: a samples file that is not an object fails closed" \
+  node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": '
+expect 2 "eval-regex: invalid samples JSON fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{"c1/r": {"pass": [1], "fail": ["food"]}}'
+expect 2 "eval-regex: a non-string sample fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+eval_fixture "$regex_word" '{}'
+expect 2 "eval-regex: a missing samples file fails closed" node "$er" "$ev/evals" "$ev/nope.json"
+expect 2 "eval-regex: a missing evals directory fails closed" node "$er" "$ev/nope" "$ev/samples.json"
+mkdir -p "$ev/evals/c2"
+expect 2 "eval-regex: a case without graders/ fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+expect 2 "eval-regex: wrong argument count" node "$er" "$ev/evals"
+
 # --- check.sh and setup-dev.sh ------------------------------------------------------------
 reset_repo
 expect 1 "check.sh: a missing required tool" env PATH=/usr/bin:/bin scripts/check.sh

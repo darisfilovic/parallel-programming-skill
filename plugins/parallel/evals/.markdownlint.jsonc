@@ -1,0 +1,9 @@
+{
+  // A nested config replaces the root one, so repeat the repository settings here.
+  "default": true,
+  "MD013": { "line_length": 100, "tables": false, "code_blocks": false },
+  "MD024": { "siblings_only": true },
+  // Eval prompts and grader rubrics are plain text read by `claude plugin eval`,
+  // not documents, so they do not start with a heading.
+  "MD041": false
+}
