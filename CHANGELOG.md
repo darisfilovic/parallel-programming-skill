@@ -12,9 +12,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Project infrastructure: license, notice, security policy, git hooks, local check script and CI.
 - Regression tests for the check scripts, including their failure modes.
 - `scripts/setup-dev.sh` to enable the git hooks in a fresh clone.
-- Eval suite for `claude plugin eval` with nine cases from the planning and fundamentals
-  material: scaling laws, theoretical peak, energy, MPI timing and reductions, memory
-  correctness with Valgrind, project planning, and tolerance-based tests with CMake and CTest.
+- Eval suite for `claude plugin eval` with thirteen cases from the planning and fundamentals
+  material: scaling laws, theoretical peak, energy, memory scaling, reporting speedups, timing,
+  MPI timing and reductions, memory correctness with Valgrind (also under MPI), project
+  planning, and tolerance-based tests with CMake and CTest.
+- `scripts/eval-regex-check.mjs`, run by `scripts/check.sh`: checks every regex grader against
+  sample answers that must pass and must fail.
 
 ### Fixed
 
