@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "MPI_MAX"
+pattern: "MPI_MAX\\b"
 ---

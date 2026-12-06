@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "\\b6\\.40*\\b"
+pattern: "(?<![\\d.])6\\.40*(?!\\d)"
 ---
