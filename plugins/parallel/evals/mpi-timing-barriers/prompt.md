@@ -21,7 +21,8 @@ int main(int argc, char **argv) {
     MPI_Barrier(MPI_COMM_WORLD);          /* barrier A */
     double t0 = MPI_Wtime();
 
-    usleep(100000 * (rank + 1));          /* stand-in for uneven work */
+    for (int k = 0; k <= rank; k++)       /* stand-in for uneven work: */
+        usleep(100000);                   /* 0.1 s per step, rank + 1 steps */
 
     MPI_Barrier(MPI_COMM_WORLD);          /* barrier B */
     double t1 = MPI_Wtime();
