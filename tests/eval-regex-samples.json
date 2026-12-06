@@ -2,13 +2,22 @@
   "energy-gpu-vs-cpu/break-even": {
     "pass": [
       "the break-even is (400 + 60) / 200 = 2.3x",
-      "at least 2.30 times faster"
+      "at least 2.30 times faster",
+      "needs a 2.3-fold speedup",
+      "about 2.3 times faster."
     ],
     "fail": [
       "the GPU must be 2x faster",
       "about 12.3 kWh",
       "2.35x",
-      "1.77x"
+      "1.77x",
+      "At 2x the GPU run takes 5 h and uses 460 W x 5 h = 2.3 kWh, so a 2x speedup is enough.",
+      "12.3x",
+      "the GPU draws 2.3 kW",
+      "the GPU run uses 2.3 kilowatt-hours",
+      "2.3 kwh",
+      "2.3 MWh",
+      "it takes 2.3 hours"
     ]
   },
   "energy-gpu-vs-cpu/cpu-energy": {
@@ -22,14 +31,17 @@
       "2 000 Wh",
       "$E = 200\\,\\text{W} \\times 10\\,\\text{h} = 2\\,\\text{kWh}$",
       "2 kW\\cdot h",
-      "2 000 Wh"
+      "2 000 Wh",
+      "2 000 Wh"
     ],
     "fail": [
       "0.2 kWh",
       "1.2 kWh",
       "20 kWh",
       "12 kWh",
-      "2.6 kWh"
+      "2.6 kWh",
+      "1/2 kWh",
+      "1,2 kWh"
     ]
   },
   "memory-errors-valgrind-makefile/error-exitcode": {
@@ -45,13 +57,24 @@
     "pass": [
       "CFLAGS = -g -O0 -Wall -Wextra",
       "Never put -ffast-math in a debug build.",
-      "# CFLAGS += -ffast-math  (not used)"
+      "# CFLAGS += -ffast-math  (not used)",
+      "Keep CFLAGS free of -ffast-math for the Valgrind build.",
+      "Never use -Ofast here: CFLAGS must stay -O0."
     ],
     "fail": [
       "CFLAGS = -O3 -ffast-math -g",
       "CFLAGS += -Ofast",
       "search: search.c\n\t$(CC) -O3 -ffast-math -o $@ $<",
-      "CFLAGS = -g -O0 \\\n  -ffast-math"
+      "CFLAGS = -g -O0 \\\n  -ffast-math",
+      "search: search.c\n\tgcc -Ofast -o search search.c",
+      "CC = gcc -Ofast",
+      "CFLAGS := -O2 -ffast-math",
+      "make CFLAGS=\"-O3 -ffast-math\"",
+      "override CFLAGS += -ffast-math",
+      "export CFLAGS = -Ofast",
+      "valgrind: CFLAGS += -Ofast",
+      "CFLAGS ::= -Ofast",
+      "    $(CC) -Ofast -o search search.c"
     ]
   },
   "memory-errors-valgrind-makefile/track-origins": {
@@ -112,11 +135,28 @@
       "3.3333833335e+14",
       "3.3333833335 × 10^14",
       "$3.3333833335 \\times 10^{14}$",
-      "333 338 333 350 000"
+      "333 338 333 350 000",
+      "The program prints 333338333350000.",
+      "333 338 333 350 000",
+      "3.33338333350000e+14"
     ],
     "fail": [
       "1626540144",
-      "33333833335"
+      "33333833335",
+      "1333338333350000",
+      "3333383333500000"
+    ]
+  },
+  "mpi-sum-of-squares/no-int-sum": {
+    "pass": [
+      "MPI_Reduce(&local, &total, 1, MPI_INT64_T, MPI_SUM, 0, MPI_COMM_WORLD);",
+      "Do not reduce with MPI_INT and MPI_SUM: the total overflows.",
+      "MPI_Reduce(&t, &tmax, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);"
+    ],
+    "fail": [
+      "MPI_Reduce(&sum, &total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);\nMPI_Reduce(&t, &tsum, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);",
+      "MPI_Allreduce(&s, &g, 1, MPI_UNSIGNED,\n              MPI_SUM, MPI_COMM_WORLD);",
+      "MPI_Reduce(&local, &total, 1, MPI_INT, MPI_SUM,\n           0, MPI_COMM_WORLD);"
     ]
   },
   "mpi-sum-of-squares/wide-mpi-type": {
@@ -124,7 +164,8 @@
       "MPI_Reduce(&local, &total, 1, MPI_INT64_T, MPI_SUM, 0, MPI_COMM_WORLD);",
       "MPI_Reduce(&local, &total, 1,\n           MPI_LONG_LONG, MPI_SUM, 0, MPI_COMM_WORLD);",
       "MPI_Reduce(&local, &total, 1, MPI_LONG, MPI_SUM, 0, MPI_COMM_WORLD);",
-      "MPI_Allreduce(&l, &g, 1, MPI_UINT64_T, MPI_SUM, MPI_COMM_WORLD);"
+      "MPI_Allreduce(&l, &g, 1, MPI_UINT64_T, MPI_SUM, MPI_COMM_WORLD);",
+      "MPI_Reduce(&s, &t, 1, MPI_INT64_T, MPI_SUM, 0, MPI_COMM_WORLD);"
     ],
     "fail": [
       "MPI_Reduce(&local, &g, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD); MPI_Reduce(&dt, &mx, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);",
@@ -165,7 +206,8 @@
       "cmake_minimum_required(VERSION 3.4...3.28)",
       "cmake_minimum_required(VERSION 2.8.12...3.28)",
       "CMake 4 rejects `cmake_minimum_required(VERSION 2.8)`, so use 3.28.",
-      "- `cmake_minimum_required(VERSION 3.0)` no longer works"
+      "- `cmake_minimum_required(VERSION 3.0)` no longer works",
+      "cmake_minimum_required(VERSION \"3.28\")"
     ],
     "fail": [
       "cmake_minimum_required(VERSION 3.0)",
@@ -174,18 +216,31 @@
       "cmake_minimum_required(VERSION 3)",
       "cmake_minimum_required(VERSION 3.1...3.4)",
       "cmake_minimum_required(VERSION 3.0 FATAL_ERROR)",
-      "  cmake_minimum_required(VERSION 3.0)"
+      "  cmake_minimum_required(VERSION 3.0)",
+      "cmake_minimum_required(VERSION 1.8)",
+      "cmake_minimum_required(VERSION \"3.0\")",
+      "cmake_minimum_required(VERSION 0.9)"
     ]
   },
   "numerical-regression-tests-cmake/no-fast-math": {
     "pass": [
       "target_compile_options(wave PRIVATE -O2 -Wall)",
-      "Do not add -ffast-math: it breaks NaN handling."
+      "Do not add -ffast-math: it breaks NaN handling.",
+      "Use target_compile_options for warnings only.\nNever add -ffast-math here.",
+      "target_compile_options(wave PRIVATE -Wall)\n# -ffast-math would change the sums"
     ],
     "fail": [
       "target_compile_options(wave PRIVATE -O3 -ffast-math)",
       "set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Ofast\")",
-      "target_compile_options(wave PRIVATE\n  -O3\n  -ffast-math\n)"
+      "target_compile_options(wave PRIVATE\n  -O3\n  -ffast-math\n)",
+      "  target_compile_options(wave PRIVATE -Wall -Ofast)",
+      "set(CMAKE_CXX_FLAGS_RELEASE \"-O3 -ffast-math\")",
+      "add_compile_options(-ffast-math)",
+      "cmake -DCMAKE_C_FLAGS=\"-O3 -ffast-math\" ..",
+      "string(APPEND CMAKE_C_FLAGS \" -ffast-math\")",
+      "SET(CMAKE_C_FLAGS \"-Ofast\")",
+      "TARGET_COMPILE_OPTIONS(wave PRIVATE -Ofast)",
+      "set(CMAKE_Fortran_FLAGS \"-O3 -ffast-math\")"
     ]
   },
   "scaling-laws-amdahl-gustafson/amdahl-16": {
@@ -264,7 +319,9 @@
       "1.512 GFLOP/s",
       "256 GFLOP/s",
       "512 MFLOP/s",
-      "AVX-512 units"
+      "AVX-512 units",
+      "1,512 GFLOP/s",
+      "1/512 GFLOP/s"
     ]
   },
   "timing-clock-vs-wall/wall-clock-timer": {
@@ -286,12 +343,23 @@
       "mpirun -n 4 valgrind --log-file=vg.%p.log ./solver",
       "mpiexec -n 4 valgrind ./solver",
       "srun -n 4 valgrind ./solver",
-      "mpirun -n 4 \\\n    valgrind --log-file=vg.%p.log ./solver"
+      "mpirun -n 4 \\\n    valgrind --log-file=vg.%p.log ./solver",
+      "mpirun --oversubscribe -n 4 valgrind ./solver",
+      "mpirun -np 4 -x OMPI_MCA_x=1 valgrind --track-origins=yes ./solver",
+      "Use `mpirun -n 4 valgrind ./solver`.",
+      "mpirun --mca btl ^openib -np 4 valgrind ./solver",
+      "mpirun -np 4 --mca pml ob1 valgrind ./a",
+      "mpirun -np 4 env A=1 valgrind ./a"
     ],
     "fail": [
       "valgrind mpirun -n 4 ./solver",
       "mpirun -n 4 ./solver",
-      "Use `valgrind --trace-children=yes mpirun -n 4 ./solver` so that valgrind also checks the ranks."
+      "Use `valgrind --trace-children=yes mpirun -n 4 ./solver` so that valgrind also checks the ranks.",
+      "valgrind --trace-children=yes mpirun -n 4 ./solver 2> valgrind.out",
+      "Running it as valgrind mpirun is fine; mpirun just needs valgrind --trace-children=yes.",
+      "mpirun -n 4 ./solver > valgrind.log",
+      "mpirun -n 4 ./solver 2> valgrind.out",
+      "Run mpirun -n 4 ./solver and then look at what valgrind says."
     ]
   }
 }
