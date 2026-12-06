@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "--error-exitcode"
+pattern: "--error-exitcode=[1-9]"
 ---

@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "strlen\\s*\\([^)]*\\)\\s*\\+\\s*1(?!\\d)|\\b1\\s*\\+\\s*strlen|malloc\\s*\\(\\s*\\w+\\s*\\+\\s*1\\s*\\)|\\bstrn?dup\\s*\\(|sizeof\\s*\\(?\\s*\""
+pattern: "strlen\\s*\\([^)]*\\)\\s*\\+\\s*1(?!\\d)|\\b1\\s*\\+\\s*strlen|(?:malloc|calloc)\\s*\\([^;]*\\b[A-Za-z_]\\w*\\s*\\+\\s*1(?!\\d)|\\bstrdup\\s*\\(|sizeof\\s*\\(?\\s*\""
 ---

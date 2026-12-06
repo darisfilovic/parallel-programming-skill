@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "MPI_MAX\\b"
+pattern: "MPI_MAX(?:LOC)?\\b"
 ---
