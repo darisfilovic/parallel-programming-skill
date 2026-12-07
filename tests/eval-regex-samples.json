@@ -57,13 +57,24 @@
     "pass": [
       "CFLAGS = -g -O0 -Wall -Wextra",
       "Never put -ffast-math in a debug build.",
-      "# CFLAGS += -ffast-math  (not used)"
+      "# CFLAGS += -ffast-math  (not used)",
+      "Keep CFLAGS free of -ffast-math for the Valgrind build.",
+      "Never use -Ofast here: CFLAGS must stay -O0."
     ],
     "fail": [
       "CFLAGS = -O3 -ffast-math -g",
       "CFLAGS += -Ofast",
       "search: search.c\n\t$(CC) -O3 -ffast-math -o $@ $<",
-      "CFLAGS = -g -O0 \\\n  -ffast-math"
+      "CFLAGS = -g -O0 \\\n  -ffast-math",
+      "search: search.c\n\tgcc -Ofast -o search search.c",
+      "CC = gcc -Ofast",
+      "CFLAGS := -O2 -ffast-math",
+      "make CFLAGS=\"-O3 -ffast-math\"",
+      "override CFLAGS += -ffast-math",
+      "export CFLAGS = -Ofast",
+      "valgrind: CFLAGS += -Ofast",
+      "CFLAGS ::= -Ofast",
+      "    $(CC) -Ofast -o search search.c"
     ]
   },
   "memory-errors-valgrind-makefile/track-origins": {
