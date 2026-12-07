@@ -1,4 +1,4 @@
 ---
 type: regex
-pattern: "\\b(?:mpirun|mpiexec|srun)\\b(?:[^\\n`]|\\\\\\n)*?\\bvalgrind\\b"
+pattern: "\\b(?:mpirun|mpiexec|srun)(?:(?:\\s|\\\\(?=\\n))+-{1,2}[^\\s=\\\\`]+(?:=[^\\s`]*)?(?:(?:\\s|\\\\(?=\\n))+(?!valgrind(?![\\w.-]))[^\\s\\\\`-][^\\s`]*){0,3})*(?:\\s|\\\\(?=\\n))+valgrind(?![\\w.-])"
 ---

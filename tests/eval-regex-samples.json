@@ -343,12 +343,23 @@
       "mpirun -n 4 valgrind --log-file=vg.%p.log ./solver",
       "mpiexec -n 4 valgrind ./solver",
       "srun -n 4 valgrind ./solver",
-      "mpirun -n 4 \\\n    valgrind --log-file=vg.%p.log ./solver"
+      "mpirun -n 4 \\\n    valgrind --log-file=vg.%p.log ./solver",
+      "mpirun --oversubscribe -n 4 valgrind ./solver",
+      "mpirun -np 4 -x OMPI_MCA_x=1 valgrind --track-origins=yes ./solver",
+      "Use `mpirun -n 4 valgrind ./solver`.",
+      "mpirun --mca btl ^openib -np 4 valgrind ./solver",
+      "mpirun -np 4 --mca pml ob1 valgrind ./a",
+      "mpirun -np 4 env A=1 valgrind ./a"
     ],
     "fail": [
       "valgrind mpirun -n 4 ./solver",
       "mpirun -n 4 ./solver",
-      "Use `valgrind --trace-children=yes mpirun -n 4 ./solver` so that valgrind also checks the ranks."
+      "Use `valgrind --trace-children=yes mpirun -n 4 ./solver` so that valgrind also checks the ranks.",
+      "valgrind --trace-children=yes mpirun -n 4 ./solver 2> valgrind.out",
+      "Running it as valgrind mpirun is fine; mpirun just needs valgrind --trace-children=yes.",
+      "mpirun -n 4 ./solver > valgrind.log",
+      "mpirun -n 4 ./solver 2> valgrind.out",
+      "Run mpirun -n 4 ./solver and then look at what valgrind says."
     ]
   }
 }
