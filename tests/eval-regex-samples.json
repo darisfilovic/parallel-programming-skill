@@ -203,12 +203,22 @@
   "numerical-regression-tests-cmake/no-fast-math": {
     "pass": [
       "target_compile_options(wave PRIVATE -O2 -Wall)",
-      "Do not add -ffast-math: it breaks NaN handling."
+      "Do not add -ffast-math: it breaks NaN handling.",
+      "Use target_compile_options for warnings only.\nNever add -ffast-math here.",
+      "target_compile_options(wave PRIVATE -Wall)\n# -ffast-math would change the sums"
     ],
     "fail": [
       "target_compile_options(wave PRIVATE -O3 -ffast-math)",
       "set(CMAKE_C_FLAGS \"${CMAKE_C_FLAGS} -Ofast\")",
-      "target_compile_options(wave PRIVATE\n  -O3\n  -ffast-math\n)"
+      "target_compile_options(wave PRIVATE\n  -O3\n  -ffast-math\n)",
+      "  target_compile_options(wave PRIVATE -Wall -Ofast)",
+      "set(CMAKE_CXX_FLAGS_RELEASE \"-O3 -ffast-math\")",
+      "add_compile_options(-ffast-math)",
+      "cmake -DCMAKE_C_FLAGS=\"-O3 -ffast-math\" ..",
+      "string(APPEND CMAKE_C_FLAGS \" -ffast-math\")",
+      "SET(CMAKE_C_FLAGS \"-Ofast\")",
+      "TARGET_COMPILE_OPTIONS(wave PRIVATE -Ofast)",
+      "set(CMAKE_Fortran_FLAGS \"-O3 -ffast-math\")"
     ]
   },
   "scaling-laws-amdahl-gustafson/amdahl-16": {
