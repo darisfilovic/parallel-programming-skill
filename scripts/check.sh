@@ -119,10 +119,18 @@ if ((${#md_files[@]})); then
 fi
 run "typos" typos
 
-if [[ -d plugins/parallel/evals ]]; then
-  run "eval regex graders" node scripts/eval-regex-check.mjs plugins/parallel/evals \
+# The eval runner reads the suite from the manifest's experimental.evals (default: evals).
+# No existence guard: a missing or moved suite must fail here, not skip the check.
+eval_regex_check() {
+  local manifest=plugins/parallel/.claude-plugin/plugin.json evals
+  evals="$(jq -er '.experimental.evals // "evals"' "$manifest")" || {
+    echo "cannot read experimental.evals from $manifest"
+    return 2
+  }
+  node scripts/eval-regex-check.mjs --tracked "plugins/parallel/$evals" \
     tests/eval-regex-samples.json
-fi
+}
+run "eval regex graders" eval_regex_check
 
 run "plugin validate" claude plugin validate --strict plugins/parallel
 run "marketplace validate" claude plugin validate --strict .

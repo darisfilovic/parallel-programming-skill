@@ -397,82 +397,150 @@ expect 0 "gitleaks: clean staged file" gitleaks git --staged --no-banner --log-l
 
 # --- eval-regex-check.mjs -----------------------------------------------------------------
 ev="$work/evalcheck"
-er="scripts/eval-regex-check.mjs"
-eval_fixture() { # $1 = grader frontmatter body, $2 = samples JSON; writes a one-case suite
+er="$repo/scripts/eval-regex-check.mjs"
+unsampled() { # $1 = path; writes a regex grader that has no samples
+  printf -- '---\ntype: regex\npattern: "unsampled"\n---\n' > "$1"
+}
+eval_case() { # $1 = case path below evals/; creates the case with a prompt and an llm grader
+  mkdir -p "$ev/evals/$1/graders"
+  printf 'A prompt.\n' > "$ev/evals/$1/prompt.md"
+  printf -- '---\ntype: llm\n---\n\nAny text.\n' > "$ev/evals/$1/graders/judge.md"
+}
+eval_fixture() { # $1 = frontmatter body of grader c1/r, $2 = samples JSON
   rm -rf "${ev:?}"
-  mkdir -p "$ev/evals/c1/graders" "$ev/evals/results/x/graders"
+  eval_case c1
   printf -- '---\n%b\n---\n' "$1" > "$ev/evals/c1/graders/r.md"
-  printf -- '---\ntype: llm\n---\n\nAny text.\n' > "$ev/evals/c1/graders/judge.md"
-  printf -- '---\ntype: regex\npattern: "unsampled"\n---\n' > "$ev/evals/results/x/graders/r.md"
+  # Reserved runner directories hold graders that must never be read.
+  for d in results/run1 mocks/server; do
+    mkdir -p "$ev/evals/$d/graders"
+    printf 'x\n' > "$ev/evals/$d/prompt.md"
+    unsampled "$ev/evals/$d/graders/r.md"
+  done
+  printf 'not a case\n' > "$ev/evals/notes.txt"
   printf '%s\n' "$2" > "$ev/samples.json"
 }
+erc() { node "$er" "$@" "$ev/evals" "$ev/samples.json"; }
 regex_word='type: regex\npattern: "\\\\bfoo\\\\b"'
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
-expect 0 "eval-regex: samples graded as expected (llm graders and results/ skipped)" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["foo"]}}'
-expect 1 "eval-regex: a wrongly graded sample is caught" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["food"], "fail": ["bar"]}}'
-expect 1 "eval-regex: a wrongly failed pass sample is caught" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}, "c1/judge": {"pass": ["x"], "fail": ["y"]}}'
-expect 1 "eval-regex: samples for a non-regex grader are caught" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
-printf 'not a case\n' > "$ev/evals/notes.txt"
-mkdir -p "$ev/evals/.hidden"
-expect 0 "eval-regex: files and dot entries at the evals root are skipped" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{}'
-expect 1 "eval-regex: a regex grader without samples is caught" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": []}}'
-expect 1 "eval-regex: one-sided samples are caught" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}, "c9/gone": {"pass": ["x"], "fail": ["y"]}}'
-expect 1 "eval-regex: a stale samples entry is caught" node "$er" "$ev/evals" "$ev/samples.json"
+good='{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
+
+# Clean suite, grading semantics
+eval_fixture "$regex_word" "$good"
+expect 0 "eval-regex: samples graded as expected; llm graders, results/ and mocks/ skipped" erc
 eval_fixture 'type: regex\npattern: "foo"\nmatch: not_contains' '{"c1/r": {"pass": ["bar"], "fail": ["a foo"]}}'
-expect 0 "eval-regex: not_contains inverts the match" node "$er" "$ev/evals" "$ev/samples.json"
+expect 0 "eval-regex: not_contains inverts the match" erc
 eval_fixture 'type: regex\npattern: "o"\nmatch: count:2' '{"c1/r": {"pass": ["foo"], "fail": ["fooo"]}}'
-expect 0 "eval-regex: count:N needs exactly N matches" node "$er" "$ev/evals" "$ev/samples.json"
+expect 0 "eval-regex: count:N needs exactly N matches" erc
 eval_fixture 'type: regex\npattern: "^x"\nflags: im' '{"c1/r": {"pass": ["a\nX"], "fail": ["a x"]}}'
-expect 0 "eval-regex: flags are applied" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\npattern: "(foo"' '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
-expect 2 "eval-regex: an invalid regex fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\npattern: "foo"\nmatch: fuzzy' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: an unknown match mode fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\npattern: "foo"\ntarget: trace' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: an unsupported target fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\npattern: "foo' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: a broken quoted value fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\n- pattern foo' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: an unparsable frontmatter line fails closed" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regexp\npattern: "foo"' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: an unknown grader type fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\npattern: "\\d+"' '{"c1/r": {"pass": ["1"], "fail": ["x"]}}'
-expect 2 "eval-regex: an invalid YAML escape fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex\npattern: "foo"\nflags: y' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: an unsupported flag fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture 'type: regex' '{"c1/r": {"pass": ["foo"], "fail": ["x"]}}'
-expect 2 "eval-regex: a regex grader without a pattern fails closed" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}}'
-printf 'type: regex\npattern: "foo"\n' > "$ev/evals/c1/graders/r.md"
-expect 2 "eval-regex: a grader without frontmatter fails closed" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '[]'
-expect 2 "eval-regex: a samples file that is not an object fails closed" \
-  node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": '
-expect 2 "eval-regex: invalid samples JSON fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-eval_fixture "$regex_word" '{"c1/r": {"pass": [1], "fail": ["food"]}}'
-expect 2 "eval-regex: a non-string sample fails closed" node "$er" "$ev/evals" "$ev/samples.json"
+expect 0 "eval-regex: flags are applied" erc
+eval_fixture 'type: tool_used\ntool: Skill\ninput_match: "parallel-programming"\nweight: 2' '{}'
+expect 0 "eval-regex: non-regex graders need no samples" erc
+eval_fixture 'type: tool_used\ntool: Skill\ninput_match: "parallel-programming"\nweight: 2' '{"c1/r": {"pass": ["x"], "fail": ["y"]}}'
+expect 1 "eval-regex: samples for a non-regex grader are caught" erc
+
+# Violations (exit 1)
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["foo"]}}'
+expect 1 "eval-regex: a wrongly passed fail sample is caught" erc
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["food"], "fail": ["bar"]}}'
+expect 1 "eval-regex: a wrongly failed pass sample is caught" erc
 eval_fixture "$regex_word" '{}'
+expect 1 "eval-regex: a regex grader without samples is caught" erc
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": []}}'
+expect 1 "eval-regex: one-sided samples are caught" erc
+eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["food"]}, "c9/gone": {"pass": ["x"], "fail": ["y"]}}'
+expect 1 "eval-regex: a stale samples entry is caught" erc
+# Discovery follows the runner: dot-named cases and nested groups are cases too.
+eval_fixture "$regex_word" "$good"
+eval_case .hidden; unsampled "$ev/evals/.hidden/graders/r.md"
+expect 1 "eval-regex: a dot-named case is checked" erc
+eval_fixture "$regex_word" "$good"
+eval_case grp/sub; unsampled "$ev/evals/grp/sub/graders/r.md"
+mkdir -p "$ev/evals/grp/graders"
+expect 1 "eval-regex: a case nested in a group is checked" erc
+eval_fixture "$regex_word" "$good"
+eval_case c3; rm "$ev/evals/c3/prompt.md"; printf 'name: c3\n' > "$ev/evals/c3/case.yaml"
+unsampled "$ev/evals/c3/graders/r.md"
+expect 1 "eval-regex: a case defined by case.yaml is checked" erc
+
+# The check cannot read the suite as the runner would (exit 2)
+eval_fixture "$regex_word" "$good"
+printf 'name: c1\ngraders:\n  - name: hidden\n    type: regex\n    pattern: "zzz"\n' > "$ev/evals/c1/case.yaml"
+expect 2 "eval-regex: graders inside case.yaml fail closed" erc
+eval_fixture "$regex_word" "$good"
+printf '{name: c1, "graders": [{type: regex, pattern: "zzz"}]}\n' > "$ev/evals/c1/case.yaml"
+expect 2 "eval-regex: graders in a case.yaml flow mapping fail closed" erc
+eval_fixture 'type: regex\npattern: "(foo"' "$good"
+expect 2 "eval-regex: an invalid regex fails closed" erc
+eval_fixture 'type: regex\npattern: "foo"\nmatch: fuzzy' "$good"
+expect 2 "eval-regex: an unknown match mode fails closed" erc
+eval_fixture 'type: regex\npattern: "foo"\ntarget: trace' "$good"
+expect 2 "eval-regex: an unsupported target fails closed" erc
+eval_fixture 'type: regex\npattern: "foo"\nflags: y' "$good"
+expect 2 "eval-regex: an unsupported flag fails closed" erc
+eval_fixture 'type: regexp\npattern: "foo"' "$good"
+expect 2 "eval-regex: an unknown grader type fails closed" erc
+eval_fixture 'type: regex' "$good"
+expect 2 "eval-regex: a regex grader without a pattern fails closed" erc
+eval_fixture 'type: regex\npattern: ""' "$good"
+expect 2 "eval-regex: an empty pattern fails closed" erc
+# Frontmatter that YAML could read differently from this check
+for fm in \
+  'type: regex\npattern: foo' \
+  "type: regex\npattern: 'foo'" \
+  'type: regex\npattern: &a "foo"' \
+  'type: regex\npattern: "foo" ' \
+  'type: regex\npattern: "foo"\nflags: i  # comment' \
+  'type: regex\npattern: "foo"\n# a comment line' \
+  'type: regex\npattern: "foo"\n\nweight: 1' \
+  'type: regex\npattern: "foo"\ntype: llm' \
+  'type: regex\npattern: "a---b"' \
+  'type: regex\npattern: "\\d+"' \
+  'type: regex\n- pattern foo'; do
+  eval_fixture "$fm" "$good"
+  expect 2 "eval-regex: ambiguous frontmatter fails closed: $fm" erc
+done
+eval_fixture "$regex_word" "$good"
+printf -- '---\r\ntype: regex\r\npattern: "foo"\r\n---\r\n' > "$ev/evals/c1/graders/r.md"
+expect 2 "eval-regex: CR line ends fail closed" erc
+eval_fixture "$regex_word" "$good"
+printf '\xef\xbb\xbf---\ntype: regex\npattern: "foo"\n---\n' > "$ev/evals/c1/graders/r.md"
+expect 2 "eval-regex: a byte order mark fails closed" erc
+eval_fixture "$regex_word" "$good"
+printf 'type: regex\npattern: "foo"\n' > "$ev/evals/c1/graders/r.md"
+expect 2 "eval-regex: a grader without frontmatter fails closed" erc
+eval_fixture "$regex_word" "$good"
+ln -s "$ev/nowhere" "$ev/evals/c4"
+expect 2 "eval-regex: a symbolic link in the suite fails closed" erc
+eval_fixture "$regex_word" "$good"
+eval_case c2; rm -r "$ev/evals/c2/graders"
+expect 2 "eval-regex: a case without graders/ fails closed" erc
+eval_fixture "$regex_word" "$good"
+rm -r "$ev/evals/c1"
+expect 2 "eval-regex: a suite without cases fails closed" erc
+eval_fixture "$regex_word" '{"c1/r": '
+expect 2 "eval-regex: invalid samples JSON fails closed" erc
+eval_fixture "$regex_word" '[]'
+expect 2 "eval-regex: a samples file that is not an object fails closed" erc
+eval_fixture "$regex_word" '{"c1/r": {"pass": [1], "fail": ["food"]}}'
+expect 2 "eval-regex: a non-string sample fails closed" erc
+eval_fixture "$regex_word" "$good"
 expect 2 "eval-regex: a missing samples file fails closed" node "$er" "$ev/evals" "$ev/nope.json"
 expect 2 "eval-regex: a missing evals directory fails closed" node "$er" "$ev/nope" "$ev/samples.json"
-mkdir -p "$ev/evals/c2"
-expect 2 "eval-regex: a case without graders/ fails closed" node "$er" "$ev/evals" "$ev/samples.json"
-expect 2 "eval-regex: wrong argument count" node "$er" "$ev/evals"
+expect 2 "eval-regex: too few arguments" node "$er" "$ev/evals"
+expect 2 "eval-regex: too many arguments" node "$er" "$ev/evals" "$ev/samples.json" extra
+
+# --tracked: only files git tracks count, as in CI
+eval_fixture "$regex_word" "$good"
+eval_case c5; unsampled "$ev/evals/c5/graders/r.md"
+in_dir "$ev" git init -q
+in_dir "$ev" git add evals/c1 samples.json
+expect 0 "eval-regex: --tracked ignores an untracked case" in_dir "$ev" node "$er" --tracked evals samples.json
+expect 1 "eval-regex: without --tracked the untracked case is checked" \
+  in_dir "$ev" node "$er" evals samples.json
+in_dir "$ev" git add evals/c5
+expect 1 "eval-regex: --tracked checks a tracked case" in_dir "$ev" node "$er" --tracked evals samples.json
+rm -rf "$ev/.git"
+expect 2 "eval-regex: --tracked outside a git repository fails closed" \
+  in_dir "$ev" node "$er" --tracked evals samples.json
 
 # --- check.sh and setup-dev.sh ------------------------------------------------------------
 reset_repo
