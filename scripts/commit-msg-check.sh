@@ -18,8 +18,11 @@ source "$root/scripts/lib.sh"
 
 types='feat|fix|docs|test|ci|chore|refactor|perf|build|style|revert'
 header_re="^(${types})(\([a-z0-9._/-]+\))?!?: [^ ].*$"
-# `.claude-plugin` is a required directory name, so it is allowed in messages.
+# The directory names `.claude-plugin` (required by plugins) and `.claude` (Claude Code's
+# project directory, named in check and review notes) are allowed in messages: lowercase, with a
+# leading dot, and not followed by more of a word. Any other spelling is still rejected.
 forbidden_re='co-authored-by|generated with|claude|anthropic|🤖'
+allowed_dir_re='\.claude(-plugin)?([^[:alnum:]_-]|$)'
 
 fail() { echo "commit-msg: $*; refusing to pass" >&2; exit 2; }
 
@@ -79,7 +82,9 @@ check_message() { # $1 = label, $2 = hook | range | merge, $3 = message
   fi
   # Every line is scanned, comments included: with --cleanup=verbatim a comment line stays
   # in the committed message.
-  if matches -iE "$forbidden_re" "${msg//.claude-plugin/}"; then
+  local scanned
+  scanned="$(sed -E "s/${allowed_dir_re}/\\2/g" <<< "$msg")" || fail "cannot scan the message"
+  if matches -iE "$forbidden_re" "$scanned"; then
     echo "commit-msg: $label: AI attribution or assistant mention is not allowed" >&2
     return 1
   fi
