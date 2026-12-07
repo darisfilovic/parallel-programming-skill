@@ -319,7 +319,9 @@
       "1.512 GFLOP/s",
       "256 GFLOP/s",
       "512 MFLOP/s",
-      "AVX-512 units"
+      "AVX-512 units",
+      "1,512 GFLOP/s",
+      "1/512 GFLOP/s"
     ]
   },
   "timing-clock-vs-wall/wall-clock-timer": {
