@@ -147,12 +147,25 @@
       "3333383333500000"
     ]
   },
+  "mpi-sum-of-squares/no-int-sum": {
+    "pass": [
+      "MPI_Reduce(&local, &total, 1, MPI_INT64_T, MPI_SUM, 0, MPI_COMM_WORLD);",
+      "Do not reduce with MPI_INT and MPI_SUM: the total overflows.",
+      "MPI_Reduce(&t, &tmax, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);"
+    ],
+    "fail": [
+      "MPI_Reduce(&sum, &total, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD);\nMPI_Reduce(&t, &tsum, 1, MPI_DOUBLE, MPI_SUM, 0, MPI_COMM_WORLD);",
+      "MPI_Allreduce(&s, &g, 1, MPI_UNSIGNED,\n              MPI_SUM, MPI_COMM_WORLD);",
+      "MPI_Reduce(&local, &total, 1, MPI_INT, MPI_SUM,\n           0, MPI_COMM_WORLD);"
+    ]
+  },
   "mpi-sum-of-squares/wide-mpi-type": {
     "pass": [
       "MPI_Reduce(&local, &total, 1, MPI_INT64_T, MPI_SUM, 0, MPI_COMM_WORLD);",
       "MPI_Reduce(&local, &total, 1,\n           MPI_LONG_LONG, MPI_SUM, 0, MPI_COMM_WORLD);",
       "MPI_Reduce(&local, &total, 1, MPI_LONG, MPI_SUM, 0, MPI_COMM_WORLD);",
-      "MPI_Allreduce(&l, &g, 1, MPI_UINT64_T, MPI_SUM, MPI_COMM_WORLD);"
+      "MPI_Allreduce(&l, &g, 1, MPI_UINT64_T, MPI_SUM, MPI_COMM_WORLD);",
+      "MPI_Reduce(&s, &t, 1, MPI_INT64_T, MPI_SUM, 0, MPI_COMM_WORLD);"
     ],
     "fail": [
       "MPI_Reduce(&local, &g, 1, MPI_INT, MPI_SUM, 0, MPI_COMM_WORLD); MPI_Reduce(&dt, &mx, 1, MPI_DOUBLE, MPI_MAX, 0, MPI_COMM_WORLD);",
