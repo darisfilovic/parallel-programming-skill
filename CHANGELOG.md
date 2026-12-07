@@ -21,6 +21,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The regex grader check finds eval cases the way the eval runner does (dot-named and nested
+  cases, case.yaml), reads only an unambiguous frontmatter subset, checks only tracked files,
+  and no longer skips itself when the suite directory is missing.
+- Regex graders no longer pass valgrind wrapped around mpirun, a 32-bit MPI_INT sum, a 2.3 kWh
+  figure as the break-even, or numbers embedded in longer ones, and no longer fail prose that
+  warns against -ffast-math.
 - The hidden-Unicode, privacy, forbidden-file and commit-message checks fail closed: a scan
   error is now a failure instead of a clean result.
 - The staged scans read the index instead of the working tree.
