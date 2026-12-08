@@ -76,7 +76,13 @@ check_message() { # $1 = label, $2 = hook | range | merge, $3 = message
       return 1
     fi
   fi
-  if matches -P "$HIDDEN_CHARS_PCRE" "$msg"; then
+  # GitHub writes "@" + U+200B (zero-width space) in Dependabot and merge messages so that a
+  # package name like @playwright/test does not mention a user. In committed messages
+  # (--range) only that exact pair is allowed; any other hidden character, or a second one
+  # after it, still fails. Messages typed locally (the hook) get no exception.
+  local zwsp=$'\xe2\x80\x8b' hidden_scan="$msg"
+  [[ "$mode" == hook ]] || hidden_scan="${msg//@${zwsp}/@}"
+  if matches -P "$HIDDEN_CHARS_PCRE" "$hidden_scan"; then
     echo "commit-msg: $label: invisible, bidi or control characters are not allowed" >&2
     return 1
   fi
