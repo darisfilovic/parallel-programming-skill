@@ -93,6 +93,14 @@ refute_output() { # $1 = description, rest = strings that must not appear in the
     passed=$((passed + 1))
   fi
 }
+assert_output() { # $1 = description, $2 = string that must appear in the last output
+  if grep -qF -- "$2" "$work/out"; then
+    passed=$((passed + 1))
+  else
+    failed=$((failed + 1))
+    echo "FAIL: $1 (expected output: $2)"
+  fi
+}
 reset_repo() { # back to a clean tree with the test pattern file in place
   git reset -q --hard
   git clean -q -f -d -x
@@ -311,6 +319,8 @@ expect 1 "commit-msg: generated-with line" $c "$(msg $'docs: x\n\nGenerated with
 expect 1 "commit-msg: robot emoji" $c "$(msg $'docs: x \xf0\x9f\xa4\x96')"
 expect 1 "commit-msg: zero-width space inside an attribution" \
   $c "$(msg $'feat: x\n\nCo\xe2\x80\x8b-Authored-By: Cl\xe2\x80\x8baude')"
+expect 1 "commit-msg: the hook gives typed messages no @ + zero-width space exception" \
+  $c "$(msg $'docs: x\n\nBump <code>@\xe2\x80\x8bplaywright/test</code>')"
 expect 0 "commit-msg: comment lines before the header are skipped" \
   $c "$(msg $'# template comment\nfeat: add x')"
 expect 1 "commit-msg: attribution in a comment line is still rejected" \
@@ -356,6 +366,28 @@ git reset -q --hard "$init_main"
 git merge -q --no-ff side -m $'Merge branch \'side\'\n\nCo-Authored-By: Someone'
 expect 1 "commit-msg: attribution in a merge commit" $c --range "$init_main..HEAD"
 git reset -q --hard "$init_main"; git branch -q -D side
+# GitHub's mention escape (@ + U+200B) in committed messages, as Dependabot writes them.
+zw=$'\xe2\x80\x8b'
+git commit -q --allow-empty -m "ci(deps): bump x" -m "Bump <code>@${zw}playwright/test</code> to 1.65.0"
+expect 0 "commit-msg: GitHub's mention escape is allowed in --range" $c --range HEAD~1..HEAD
+git switch -q -c side; git commit -q --allow-empty -m "feat: side"; git switch -q main
+git merge -q --no-ff side -m "Merge side" -m "Bump @${zw}types/node"
+expect 0 "commit-msg: GitHub's mention escape is allowed in a merge commit" $c --range HEAD~1..HEAD
+git reset -q --hard "$init_main"; git branch -q -D side
+git commit -q --allow-empty -m "docs: x" -m "ab${zw}cd"
+expect 1 "commit-msg: a zero-width space not right after @ is rejected in --range" \
+  $c --range HEAD~1..HEAD
+assert_output "commit-msg: that rejection names hidden characters" "invisible, bidi"
+git reset -q --hard "$init_main"
+git commit -q --allow-empty -m "docs: x" -m "see @${zw}${zw}name"
+expect 1 "commit-msg: a second zero-width space after the escape is rejected" \
+  $c --range HEAD~1..HEAD
+assert_output "commit-msg: that rejection names hidden characters too" "invisible, bidi"
+git reset -q --hard "$init_main"
+git commit -q --allow-empty -m "docs: x" -m "written by @${zw}Claude"
+expect 1 "commit-msg: the escape does not hide an attribution" $c --range HEAD~1..HEAD
+assert_output "commit-msg: the escaped name is caught by the attribution scan" "AI attribution"
+git reset -q --hard "$init_main"
 
 # --- pre-push-guard -----------------------------------------------------------------------
 g=scripts/pre-push-guard.sh
