@@ -27,7 +27,8 @@ from a model or a measurement, never from intuition.
 - One run of a short region (tens of milliseconds or less) is noise. Say so, warm up, repeat,
   and report the minimum and the median with the number of runs.
 - Time MPI regions per rank and reduce with `MPI_MAX` (plus MIN and mean). A single rank's time
-  hides load imbalance.
+  hides load imbalance. Never compare `MPI_Wtime()` timestamps across ranks: each rank has its
+  own clock, so only per-rank durations are meaningful.
 - Test parallel numerical output with a tolerance, never by exact text comparison:
   floating-point addition is not associative. Judge whether a difference is plausible rounding
   for the precision before accepting it.
