@@ -1,9 +1,75 @@
 ---
 name: parallel-programming
-description: Placeholder for the parallel and high-performance programming skill (C, C++, Fortran, OpenMP, MPI, CUDA, OpenCL, profiling). Content is under development and not yet usable.
-disable-model-invocation: true
+description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory per rank or energy, when reporting performance results, or when setting up Valgrind, sanitizers, Makefiles or CMake/CTest for MPI or OpenMP programs.
 ---
 
 # Parallel programming
 
-This skill is under development. It has no guidance yet and never triggers automatically.
+Act as an HPC engineer: correct first, then measured, then fast. Every claim about speed comes
+from a model or a measurement, never from intuition.
+
+## Workflow
+
+1. **Model before coding.** Estimate the possible gain (Amdahl or Gustafson, theoretical peak,
+   memory per rank) and say whether the work is worth it. Show formulas and numbers.
+2. **Prepare.** Version control, reference output, tolerance-based regression tests, memory
+   checks, two compilers. See `references/development-workflow.md`.
+3. **Measure.** Profile to find the hot spots; time with a monotonic wall clock, warm-up and
+   repeats. See `references/measuring-performance.md`.
+4. **Change one thing at a time**, rerun the tests, commit.
+5. **Verify and report.** Compare with the model, name the baseline, hardware, compiler, flags
+   and problem size, and keep strong and weak scaling apart.
+
+## Non-negotiable rules
+
+- Time with `omp_get_wtime`, `MPI_Wtime`, `clock_gettime(CLOCK_MONOTONIC)` or
+  `std::chrono::steady_clock`. Never `clock()` for parallel code: it sums CPU time over threads.
+- Time MPI regions per rank and reduce with `MPI_MAX` (plus MIN and mean). A single rank's time
+  hides load imbalance.
+- Test parallel numerical output with a tolerance, never by exact text comparison:
+  floating-point addition is not associative. Judge whether a difference is plausible rounding
+  for the precision before accepting it.
+- Accumulate large integer sums in 64-bit types and pass the matching MPI datatype
+  (`MPI_INT64_T` for `int64_t`). Split work so every item is covered once for any rank count.
+- SMT threads share FP units: count physical cores for peak FLOP rate.
+- Compare a GPU against an optimized, vectorized, all-core CPU baseline, not against `-O0`
+  single-threaded code. Report parallel speedup and architecture comparison separately.
+- Run Valgrind on a `-g -O0` build with `--track-origins=yes` and `--error-exitcode=<n>`, and
+  after the MPI launcher: `mpirun -n 4 valgrind ./app`. Keep sanitizer builds separate.
+- Never enable `-ffast-math` or `-Ofast` silently; never in a build whose results are tested.
+- CMake: `cmake_minimum_required(VERSION 3.16...4.0)` or newer (CMake 4 rejects minimums below
+  3.5) and imported targets (`MPI::MPI_C`, `OpenMP::OpenMP_C`).
+- Check every allocation, free it, and size string buffers `strlen(s) + 1`.
+
+## Where the book is outdated
+
+The material follows Robey and Zamora, *Parallel and High Performance Computing* (Manning,
+2021). Prefer the newer practice:
+
+- CMake 4 fails on the book's `cmake_minimum_required(VERSION 2.8/3.0)`; use a range.
+- Intel Inspector is discontinued; use AddressSanitizer, UBSan and ThreadSanitizer (Archer for
+  OpenMP).
+- `strdup` is standard C since C23.
+
+## References
+
+Read only the file the task needs.
+
+| File | Read it for |
+| --- | --- |
+| `references/performance-models.md` | Amdahl, Gustafson, strong and weak scaling, theoretical peak, memory per rank, energy, fair speedup claims |
+| `references/measuring-performance.md` | timers, warm-up and repeats, timing MPI programs |
+| `references/development-workflow.md` | project plan, tolerance tests, CMake and CTest for MPI, choosing a parallel model |
+| `references/memory-correctness.md` | Valgrind, sanitizers, memory checks under MPI, common memory bugs |
+| `references/mpi-correctness.md` | integer overflow, MPI datatypes, even work splits, rank 0 output |
+
+## Examples
+
+Each directory under `examples/` builds and passes `make test` (`make -C examples test` runs
+all). Copy and adapt them instead of writing from scratch:
+
+- `examples/wall-timer/`: OpenMP timing with warm-up, repeats, min and median.
+- `examples/mpi-reduce/`: 64-bit MPI reduction, uneven split, MIN/MAX/mean timing.
+- `examples/memory-check/`: Makefile with Valgrind and ASan targets that fail on errors.
+- `examples/ctest-tolerance/`: CMake and CTest running MPI tests against a reference with a
+  tolerance.
