@@ -26,9 +26,10 @@
 
 - Build with `-g -O0`. At `-O1` and above the compiler may delete or fold the faulty code
   and Valgrind reports nothing; at `-Og` it can still miss uninitialized values.
-- Run: `valgrind --leak-check=full --track-origins=yes --error-exitcode=1 ./app args`.
+- Run: `valgrind --leak-check=full --track-origins=yes --error-exitcode=99 ./app args`.
   - `--error-exitcode` makes errors fail a script or `make` target; without it Valgrind exits
-    with the program's status.
+    with the program's status. Pick a code the program never uses (not 1), so a test that
+    expects Valgrind to flag a bug cannot pass on an ordinary program failure.
   - `--track-origins=yes` shows where an uninitialized value was created.
 - Read uninitialized-value reports correctly: "Conditional jump or move depends on
   uninitialised value(s)" appears where the value first decides a branch or a system call,
@@ -38,8 +39,11 @@
 
 - Build: `-g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined`, the same flags when
   linking.
-- Useful options: `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1`,
-  `UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`.
+- UBSan only prints a report and exits 0 by default, so undefined behavior does not fail a
+  test run. Always set `UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1` or build with
+  `-fno-sanitize-recover=all`.
+- ASan stops on the first error with exit code 1; `ASAN_OPTIONS=exitcode=<n>` sets a distinct
+  code for tests. `abort_on_error=1` aborts instead (signal, exit 134) and ignores `exitcode`.
 - Compile-time help: `-Wall -Wextra`, GCC's `-Wstringop-overflow` (on by default) and
   `-fanalyzer` (GCC static analysis), `clang-tidy`, `cppcheck`.
 

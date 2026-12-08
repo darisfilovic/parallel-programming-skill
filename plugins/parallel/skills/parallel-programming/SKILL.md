@@ -35,7 +35,8 @@ from a model or a measurement, never from intuition.
 - Compare a GPU against an optimized, vectorized, all-core CPU baseline, not against `-O0`
   single-threaded code. Report parallel speedup and architecture comparison separately.
 - Run Valgrind on a `-g -O0` build with `--track-origins=yes` and `--error-exitcode=<n>`, and
-  after the MPI launcher: `mpirun -n 4 valgrind ./app`. Keep sanitizer builds separate.
+  after the MPI launcher: `mpirun -n 4 valgrind ./app`. Keep sanitizer builds separate, and set
+  `UBSAN_OPTIONS=halt_on_error=1` so undefined behavior fails the run.
 - Never enable `-ffast-math` or `-Ofast` silently; never in a build whose results are tested.
 - CMake: `cmake_minimum_required(VERSION 3.20...4.0)` or newer (CMake 4 rejects minimums below
   3.5) and imported targets (`MPI::MPI_C`, `OpenMP::OpenMP_C`).
