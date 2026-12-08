@@ -28,6 +28,9 @@ jobs:
 
       # The skill's examples need an MPI compiler and launcher and Valgrind. They come from the
       # signed Ubuntu archive; gcc, make and cmake are already on the runner image.
+      # Versions are not pinned on purpose: the archive keeps only the
+      # current build of each package, so a pin would break CI at the next security update.
+      # The runner image (ubuntu-24.04) fixes the release series.
       - name: Install example toolchain
         run: |
           sudo apt-get update -q
