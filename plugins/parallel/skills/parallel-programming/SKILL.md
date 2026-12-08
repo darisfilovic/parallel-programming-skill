@@ -37,7 +37,7 @@ from a model or a measurement, never from intuition.
 - Run Valgrind on a `-g -O0` build with `--track-origins=yes` and `--error-exitcode=<n>`, and
   after the MPI launcher: `mpirun -n 4 valgrind ./app`. Keep sanitizer builds separate.
 - Never enable `-ffast-math` or `-Ofast` silently; never in a build whose results are tested.
-- CMake: `cmake_minimum_required(VERSION 3.16...4.0)` or newer (CMake 4 rejects minimums below
+- CMake: `cmake_minimum_required(VERSION 3.20...4.0)` or newer (CMake 4 rejects minimums below
   3.5) and imported targets (`MPI::MPI_C`, `OpenMP::OpenMP_C`).
 - Check every allocation, free it, and size string buffers `strlen(s) + 1`.
 

@@ -45,16 +45,20 @@ Use this cycle for every parallelization project, small steps at a time.
 
 ## CMake and CTest for MPI programs
 
-- `cmake_minimum_required(VERSION 3.16...4.0)`: CMake 4 removed compatibility with versions
+- `cmake_minimum_required(VERSION 3.20...4.0)`: CMake 4 removed compatibility with versions
   below 3.5, so old `VERSION 2.8` or `3.0` lines now fail. The range form sets policies up to
-  the upper version.
+  the upper version. Raise the lower bound to the oldest CMake you test with (3.20 here for
+  `ctest --test-dir`).
 - `find_package(MPI REQUIRED COMPONENTS C)` and `target_link_libraries(app PRIVATE MPI::MPI_C)`.
   Do not set global `CMAKE_C_FLAGS` or `include_directories` by hand.
 - Launch tests with the variables FindMPI provides:
   `${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} <n> ${MPIEXEC_PREFLAGS} $<TARGET_FILE:app>
   ${MPIEXEC_POSTFLAGS}`, and set the test property `PROCESSORS <n>`.
 - Pass `-DMPIEXEC_PREFLAGS=--oversubscribe` on small Open MPI machines; MPICH needs nothing.
-- Make the comparison test able to fail: add one test that must report a mismatch.
+  Split a multi-word value with `separate_arguments(MPIEXEC_PREFLAGS UNIX_COMMAND ...)`.
+- Make the comparison able to fail: add tests that require a mismatch, and give the
+  comparison tool distinct exit codes (mismatch, bad input) so a broken input cannot pass as
+  the expected mismatch.
 
 Tested example: `examples/ctest-tolerance/` (1, 2 and 4 ranks against a reference, `numcmp`,
 negative test).
