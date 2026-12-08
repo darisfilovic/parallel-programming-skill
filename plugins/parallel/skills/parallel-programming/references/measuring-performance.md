@@ -17,10 +17,10 @@
 ## Making a measurement trustworthy
 
 - Run once untimed first (page faults, thread pool start, GPU context, caches).
-- Repeat; report the minimum and the median, and the spread if it is large. One run of a few
-  milliseconds is noise.
-- Time a region that runs long enough (at least tens of milliseconds), or repeat the kernel
-  inside the timed region.
+- Repeat; report the minimum and the median, the number of runs, and the spread if it is
+  large. One run of a short region (tens of milliseconds or less) is noise.
+- Make the timed region at least a few milliseconds long, well above the timer resolution
+  (repeat the kernel inside it if needed), and still repeat the whole measurement.
 - Pin threads for stable numbers: `OMP_PROC_BIND=close OMP_PLACES=cores`. Record the thread
   count, binding and problem size with the result.
 - Use the result of the computation (print or check it), or the compiler may delete the loop.

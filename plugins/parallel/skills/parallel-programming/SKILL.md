@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory per rank or energy, when reporting performance results, when finding memory errors (out-of-bounds access, uninitialized values, leaks, buffer overflows) in C, C++ or Fortran code with Valgrind or sanitizers, or when writing Makefiles or CMake/CTest builds and tests for such code.
+description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory per rank or energy, when reporting performance results, when finding memory errors (out-of-bounds access, uninitialized values, leaks, buffer overflows) in C, C++ or Fortran code with Valgrind or sanitizers, when checking OpenMP or threaded code for data races, or when writing Makefiles or CMake/CTest builds and tests for parallel C, C++ or Fortran programs.
 ---
 
 # Parallel programming
@@ -24,8 +24,8 @@ from a model or a measurement, never from intuition.
 
 - Time with `omp_get_wtime`, `MPI_Wtime`, `clock_gettime(CLOCK_MONOTONIC)` or
   `std::chrono::steady_clock`. Never `clock()` for parallel code: it sums CPU time over threads.
-- A single measurement of a short region (tens of milliseconds or less) is noise. Say so, and
-  time it after a warm-up run, repeated, reporting the minimum or median.
+- One run of a short region (tens of milliseconds or less) is noise. Say so, warm up, repeat,
+  and report the minimum and the median with the number of runs.
 - Time MPI regions per rank and reduce with `MPI_MAX` (plus MIN and mean). A single rank's time
   hides load imbalance.
 - Test parallel numerical output with a tolerance, never by exact text comparison:
@@ -37,7 +37,7 @@ from a model or a measurement, never from intuition.
 - Compare a GPU against an optimized, vectorized, all-core CPU baseline, not against `-O0`
   single-threaded code. Report parallel speedup and architecture comparison separately, and
   name the CPU and GPU models with their generation or release year, the compilers and flags,
-  the problem size, and what the timer includes (data transfers, I/O).
+  the problem size, the number of runs, and what the timer includes (data transfers, I/O).
 - Run Valgrind on a `-g -O0` build with `--track-origins=yes` and `--error-exitcode=<n>`, and
   after the MPI launcher: `mpirun -n 4 valgrind ./app`. Keep sanitizer builds separate, and set
   `UBSAN_OPTIONS=halt_on_error=1` so undefined behavior fails the run.
