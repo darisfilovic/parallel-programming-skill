@@ -10,7 +10,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The `parallel-programming` skill: a workflow (model, prepare, measure, change, verify),
   correctness rules, where the book is outdated, and five references: performance models,
-  measuring run time, development workflow, memory correctness and MPI correctness.
+  measuring run time, development workflow, memory correctness and MPI correctness. It also
+  triggers on memory-error and data-race tasks in C, C++ and Fortran code.
 - Tested examples in the skill (`examples/`): OpenMP wall-clock timing, an MPI 64-bit
   reduction, Valgrind and AddressSanitizer checks, and tolerance-based MPI tests with CMake
   and CTest. `scripts/check.sh` and CI build and run them; CI installs Open MPI and Valgrind.

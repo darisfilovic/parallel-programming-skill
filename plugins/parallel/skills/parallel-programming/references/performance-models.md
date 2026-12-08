@@ -64,5 +64,6 @@ number of processors.
 - Report two kinds of numbers separately:
   - parallel speedup: the parallel code against its own serial version;
   - architecture comparison: optimized CPU node against GPU node, same problem.
-- State CPU and GPU models and generation, compilers and flags, problem size, number of runs,
+- State CPU and GPU models with their generation or release year (so readers can see whether
+  the two are of the same era), compilers and flags, problem size, number of runs,
   and what the timer covers (with or without data transfer and I/O).
