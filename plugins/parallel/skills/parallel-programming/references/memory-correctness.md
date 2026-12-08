@@ -1,0 +1,67 @@
+# Memory correctness: Valgrind and sanitizers
+
+## Contents
+
+- Which tool
+- Valgrind memcheck
+- Sanitizers
+- Under MPI
+- Common bugs and their fixes
+
+## Which tool
+
+- **Valgrind memcheck:** no rebuild needed beyond `-g`, finds uninitialized reads that
+  sanitizers miss (except MSan), slow (10 to 50 times). Linux; on macOS it is not usable.
+- **AddressSanitizer (`-fsanitize=address`):** out-of-bounds (heap, stack, global),
+  use-after-free, leaks (LeakSanitizer, on by default on Linux). About 2 times slower.
+- **UndefinedBehaviorSanitizer (`-fsanitize=undefined`):** signed overflow, bad shifts,
+  misaligned access. Combine with ASan.
+- **ThreadSanitizer (`-fsanitize=thread`):** data races. Not with ASan. For OpenMP use a TSan
+  aware runtime (LLVM's Archer for Clang).
+- **MemorySanitizer:** uninitialized reads, Clang only, needs every library rebuilt.
+- Intel Inspector is discontinued (end of life); Intel recommends sanitizers instead.
+- ASan and Valgrind cannot run on the same binary: keep two builds.
+
+## Valgrind memcheck
+
+- Build with `-g -O0`. At `-O1` and above the compiler may delete or fold the faulty code
+  and Valgrind reports nothing; at `-Og` it can still miss uninitialized values.
+- Run: `valgrind --leak-check=full --track-origins=yes --error-exitcode=1 ./app args`.
+  - `--error-exitcode` makes errors fail a script or `make` target; without it Valgrind exits
+    with the program's status.
+  - `--track-origins=yes` shows where an uninitialized value was created.
+- Read uninitialized-value reports correctly: "Conditional jump or move depends on
+  uninitialised value(s)" appears where the value first decides a branch or a system call,
+  not where it was copied. Follow the origin trace back.
+
+## Sanitizers
+
+- Build: `-g -O1 -fno-omit-frame-pointer -fsanitize=address,undefined`, the same flags when
+  linking.
+- Useful options: `ASAN_OPTIONS=detect_leaks=1:abort_on_error=1`,
+  `UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1`.
+- Compile-time help: `-Wall -Wextra`, GCC's `-Wstringop-overflow` (on by default) and
+  `-fanalyzer` (GCC static analysis), `clang-tidy`, `cppcheck`.
+
+Tested example: `examples/memory-check/` (Makefile with `valgrind` and `asan` targets; the test
+requires both tools to reject the buggy program with their own exit codes).
+
+## Under MPI
+
+- Valgrind goes after the launcher: `mpirun -n 4 valgrind [options] ./app`. With
+  `valgrind mpirun ...` you check the launcher, not your ranks.
+- One log per rank: `--log-file=vg.%p.log` (process ID) or
+  `--log-file=vg.%q{OMPI_COMM_WORLD_RANK}.log` (Open MPI rank; `PMI_RANK` for MPICH).
+- Reports from inside the MPI library are mostly internals or false positives. Use the
+  suppression file Open MPI ships (`<prefix>/share/openmpi/openmpi-valgrind.supp`) with
+  `--suppressions=...`, and focus on stacks that reach your own source files.
+- ASan also works under `mpirun`; set `ASAN_OPTIONS=log_path=asan` for per-process logs.
+
+## Common bugs and their fixes
+
+- Off by one: `for (i = 0; i <= n; i++)` on an `n`-element array. Use `< n`.
+- String copies: allocate `strlen(s) + 1` bytes for the terminating NUL, or use `strdup`
+  (standard in C23, POSIX before). `strncpy(dst, src, n)` does not add the NUL when `src` is
+  long; it is not a fix on its own.
+- Check every `malloc` result; free what you allocate.
+- "It works on my machine" with an overflow is undefined behavior that happened not to crash.
