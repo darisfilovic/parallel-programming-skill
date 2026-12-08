@@ -27,6 +27,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Fixed
 
+- The skill now triggers on memory-error tasks in C, C++ and Fortran, and its rules require
+  repeated timing of short regions and naming the hardware generation in speedup reports
+  (gaps found by the first eval run).
 - The commit-message scan allows the `.claude` directory name, as it already allowed
   `.claude-plugin`, so a merge commit that names it no longer fails CI on main.
 - The regex grader check finds eval cases the way the eval runner does (dot-named and nested
