@@ -56,6 +56,11 @@ int main(int argc, char **argv) {
             fprintf(stderr, "wrong sum, expected %" PRId64 "\n", expected);
             status = 1;
         }
+        double tmean = tsum / nprocs;
+        if (!(tmin <= tmean && tmean <= tmax)) {
+            fprintf(stderr, "inconsistent timing reduction\n");
+            status = 1;
+        }
     }
     MPI_Bcast(&status, 1, MPI_INT, 0, MPI_COMM_WORLD);
     MPI_Finalize();
