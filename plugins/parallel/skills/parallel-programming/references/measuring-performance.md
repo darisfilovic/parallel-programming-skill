@@ -1,0 +1,42 @@
+# Measuring run time correctly
+
+## Timers
+
+- Measure durations with a monotonic wall-clock timer:
+  - C/C++ with OpenMP: `omp_get_wtime()`;
+  - C, POSIX: `clock_gettime(CLOCK_MONOTONIC, &ts)`;
+  - C++: `std::chrono::steady_clock`;
+  - MPI: `MPI_Wtime()`;
+  - Fortran: `system_clock` with an `int64` count, or `omp_get_wtime()`.
+- `clock()` (and `cpu_time` in Fortran) measures CPU time of the whole process, summed over all
+  threads. With more threads it grows even when the loop finishes sooner. Never use it to judge
+  a speedup.
+- `CLOCK_REALTIME`, `gettimeofday()` and `time()` follow the system clock, which NTP can step;
+  do not use them for durations.
+
+## Making a measurement trustworthy
+
+- Run once untimed first (page faults, thread pool start, GPU context, caches).
+- Repeat; report the minimum and the median, and the spread if it is large. One run of a few
+  milliseconds is noise.
+- Time a region that runs long enough (at least tens of milliseconds), or repeat the kernel
+  inside the timed region.
+- Pin threads for stable numbers: `OMP_PROC_BIND=close OMP_PLACES=cores`. Record the thread
+  count, binding and problem size with the result.
+- Use the result of the computation (print or check it), or the compiler may delete the loop.
+- A loop that streams through memory is bandwidth bound: its speedup flattens after a few
+  threads. That is the hardware, not a timer bug.
+
+Tested example: `examples/wall-timer/` (wall time against `clock()`, warm-up, min and median).
+
+## Timing MPI programs
+
+- `MPI_Barrier` before starting the timer makes all ranks start together. A barrier before
+  stopping makes rank 0 wait for the slowest rank, so rank 0 prints the slowest time. Without
+  it rank 0 reports only its own work and hides load imbalance.
+- Better: time each rank on its own and reduce the times with `MPI_MAX`, `MPI_MIN` and the sum
+  (for the mean). `max / mean` measures the imbalance.
+- Barriers add synchronization; keep them out of production loops and use them only around
+  timed regions.
+
+Tested example: `examples/mpi-reduce/` (per-rank time, MIN/MAX/mean reduction).
