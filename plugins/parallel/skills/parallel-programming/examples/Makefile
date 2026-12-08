@@ -10,8 +10,10 @@ endif
 
 .PHONY: test clean $(SUBDIRS)
 test: $(SUBDIRS)
+# BUILD_ROOT (optional, absolute) puts each example's build in its own subdirectory there,
+# so a run can start from an empty directory.
 $(SUBDIRS):
-	$(MAKE) -C $@ test
+	$(MAKE) -C $@ test $(if $(BUILD_ROOT),BUILD=$(BUILD_ROOT)/$@)
 
 clean:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d clean || exit 1; done
