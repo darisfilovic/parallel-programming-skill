@@ -26,6 +26,13 @@ jobs:
           fetch-depth: 0 # full history for gitleaks and commit-message checks
           persist-credentials: false
 
+      # The skill's examples need an MPI compiler and launcher and Valgrind. They come from the
+      # signed Ubuntu archive; gcc, make and cmake are already on the runner image.
+      - name: Install example toolchain
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends libopenmpi-dev openmpi-bin valgrind
+
       - name: Install pinned tools
         run: |
           scripts/ci-install-tools.sh "$RUNNER_TEMP/tools/bin"
