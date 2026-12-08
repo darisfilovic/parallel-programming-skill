@@ -311,6 +311,14 @@ expect 1 "commit-msg: generated-with line" $c "$(msg $'docs: x\n\nGenerated with
 expect 1 "commit-msg: robot emoji" $c "$(msg $'docs: x \xf0\x9f\xa4\x96')"
 expect 1 "commit-msg: zero-width space inside an attribution" \
   $c "$(msg $'feat: x\n\nCo\xe2\x80\x8b-Authored-By: Cl\xe2\x80\x8baude')"
+expect 0 "commit-msg: GitHub's mention escape (@ + zero-width space) is allowed" \
+  $c "$(msg $'ci(deps): bump x\n\nBump <code>@\xe2\x80\x8bplaywright/test</code> to 1.65.0')"
+expect 1 "commit-msg: a zero-width space not right after @ is still rejected" \
+  $c "$(msg $'docs: x\n\nab\xe2\x80\x8bcd')"
+expect 1 "commit-msg: a second zero-width space after the escape is still rejected" \
+  $c "$(msg $'docs: x\n\nsee @\xe2\x80\x8b\xe2\x80\x8bname')"
+expect 1 "commit-msg: the escape does not hide an attribution" \
+  $c "$(msg $'docs: x\n\nwritten by @\xe2\x80\x8bClaude')"
 expect 0 "commit-msg: comment lines before the header are skipped" \
   $c "$(msg $'# template comment\nfeat: add x')"
 expect 1 "commit-msg: attribution in a comment line is still rejected" \
