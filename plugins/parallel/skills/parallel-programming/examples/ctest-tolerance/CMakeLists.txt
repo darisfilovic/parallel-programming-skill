@@ -41,14 +41,19 @@ foreach(np 1 2 4)
 endforeach()
 
 # The comparison must be able to fail. Each case requires numcmp's exact exit code:
-# 1 for a value 1e-9 off, 2 for a file without numbers or with a NaN, 3 for a count mismatch.
+# 1 for a value 1e-9 off or glued to "=", 2 for no numbers, a NaN or trailing text,
+# 3 for a count mismatch.
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/no_numbers.txt "total mass unknown\n")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/nan.txt "total mass nan\n")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/extra.txt "total mass 2.105835884599240e+03 1\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/glued.txt "total mass=9.9e9\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/trailing.txt "total mass 2.105835884599240e+03 7x\n")
 foreach(case "off;${CMAKE_CURRENT_SOURCE_DIR}/reference_off.txt;1"
              "no_numbers;${CMAKE_CURRENT_BINARY_DIR}/no_numbers.txt;2"
              "nan;${CMAKE_CURRENT_BINARY_DIR}/nan.txt;2"
-             "count;${CMAKE_CURRENT_BINARY_DIR}/extra.txt;3")
+             "count;${CMAKE_CURRENT_BINARY_DIR}/extra.txt;3"
+             "glued;${CMAKE_CURRENT_BINARY_DIR}/glued.txt;1"
+             "trailing;${CMAKE_CURRENT_BINARY_DIR}/trailing.txt;2")
   list(GET case 0 name)
   list(GET case 1 other)
   list(GET case 2 rc)
