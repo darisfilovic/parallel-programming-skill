@@ -1,9 +1,10 @@
 # Builds and tests every example. Run: make -C <this directory> test
 # Open MPI refuses more ranks than cores unless told to oversubscribe; CI runners are small.
 SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance
-# Detect the implementation from the same launcher the sub-makes use (MPIEXEC).
+# Detect the implementation from the same launcher the sub-makes use (MPIEXEC). Open MPI 4
+# prints "mpiexec (OpenRTE) 4.x", Open MPI 5 and later "mpiexec (Open MPI) 5.x".
 export MPIEXEC ?= mpiexec
-OPENMPI := $(shell $(MPIEXEC) --version 2>/dev/null | grep 'Open MPI' >/dev/null && echo yes)
+OPENMPI := $(shell $(MPIEXEC) --version 2>/dev/null | grep -E 'Open MPI|OpenRTE' >/dev/null && echo yes)
 ifeq ($(OPENMPI),yes)
 export MPIEXEC_PREFLAGS ?= --oversubscribe
 endif
