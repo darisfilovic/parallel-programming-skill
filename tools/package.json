@@ -4,7 +4,7 @@
   "description": "Pinned npm tools for the check scripts; installed in CI with npm ci from package-lock.json",
   "license": "Apache-2.0",
   "dependencies": {
-    "@anthropic-ai/claude-code": "2.1.327",
+    "@anthropic-ai/claude-code": "2.1.331",
     "markdownlint-cli2": "0.24.2"
   },
   "overrides": {
