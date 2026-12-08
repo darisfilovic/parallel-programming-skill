@@ -29,8 +29,10 @@ asan: $(BUILD)/fixed-asan
 
 # The buggy program must fail both checks with the checker's own exit code, not just crash.
 test: valgrind asan $(BUILD)/buggy-vg $(BUILD)/buggy-asan
-	$(VALGRIND) $(abspath $(BUILD))/buggy-vg 3 >/dev/null 2>&1; test $$? -eq 99
-	ASAN_OPTIONS=exitcode=98 $(abspath $(BUILD))/buggy-asan 3 >/dev/null 2>&1; test $$? -eq 98
+	$(VALGRIND) $(abspath $(BUILD))/buggy-vg 3 >$(BUILD)/buggy-vg.log 2>&1; rc=$$?; \
+	test $$rc -eq 99 || { cat $(BUILD)/buggy-vg.log; echo "expected Valgrind exit 99, got $$rc" >&2; exit 1; }
+	ASAN_OPTIONS=exitcode=98 $(abspath $(BUILD))/buggy-asan 3 >$(BUILD)/buggy-asan.log 2>&1; rc=$$?; \
+	test $$rc -eq 98 || { cat $(BUILD)/buggy-asan.log; echo "expected ASan exit 98, got $$rc" >&2; exit 1; }
 
 clean:
 	rm -rf $(BUILD)
