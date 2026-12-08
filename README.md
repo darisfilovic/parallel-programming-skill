@@ -8,7 +8,9 @@ programming:
 - GPU programming with CUDA, OpenCL and portability layers;
 - profiling and performance models.
 
-> **Status:** early development. The skill is a placeholder and does not trigger yet.
+> **Status:** early development. The skill covers performance models, timing, testing and
+> memory correctness (MPI and OpenMP basics), with tested examples. GPU, SIMD and profiling
+> content follows.
 
 ## Install
 
@@ -42,6 +44,8 @@ Git only runs hooks from `.githooks/` after this step sets `core.hooksPath`. The
 - commit messages that are not Conventional Commits.
 
 Before every push, the `pre-push` hook runs `scripts/check.sh`, the same checks CI runs.
+It also builds and tests the skill's examples, so it needs `make`, `gcc`, an MPI
+implementation (`mpicc`, `mpiexec`), `valgrind` and `cmake`.
 
 ### Evals
 
