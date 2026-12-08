@@ -1,7 +1,8 @@
 # Tolerance-based regression tests for an MPI program with CTest.
 # The range form keeps CMake 4 happy (it removed compatibility with versions below 3.5)
-# and opts in to the policies of every version up to 4.0.
-cmake_minimum_required(VERSION 3.16...4.0)
+# and opts in to the policies of every version up to 4.0. 3.20 is needed for
+# `ctest --test-dir` and `cmake -E cat`.
+cmake_minimum_required(VERSION 3.20...4.0)
 project(ctest_tolerance LANGUAGES C)
 
 find_package(MPI REQUIRED COMPONENTS C)
@@ -19,6 +20,11 @@ if(MATH_LIB)
   target_link_libraries(numcmp PRIVATE ${MATH_LIB})
 endif()
 
+# Flags given as one string on the command line ("--oversubscribe --bind-to none") become
+# separate arguments.
+separate_arguments(MPIEXEC_PREFLAGS UNIX_COMMAND "${MPIEXEC_PREFLAGS}")
+separate_arguments(MPIEXEC_POSTFLAGS UNIX_COMMAND "${MPIEXEC_POSTFLAGS}")
+
 set(RTOL 1e-12)
 set(ATOL 0)
 set(REF ${CMAKE_CURRENT_SOURCE_DIR}/reference.txt)
@@ -34,9 +40,21 @@ foreach(np 1 2 4)
   set_tests_properties(mass_np${np} PROPERTIES PROCESSORS ${np})
 endforeach()
 
-# The comparison must be able to fail: this reference is off by 1e-9 relative.
-add_test(NAME numcmp_detects_difference
-         COMMAND ${CMAKE_COMMAND} "-DLAUNCH=${CMAKE_COMMAND}|-E|cat|${REF}" -DOUTFILE=off.out
-                 -DREF=${CMAKE_CURRENT_SOURCE_DIR}/reference_off.txt
-                 -DNUMCMP=$<TARGET_FILE:numcmp> -DRTOL=${RTOL} -DATOL=${ATOL}
-                 -DEXPECT_MISMATCH=ON -P ${CMAKE_CURRENT_SOURCE_DIR}/run_compare.cmake)
+# The comparison must be able to fail. Each case requires numcmp's exact exit code:
+# 1 for a value 1e-9 off, 2 for a file without numbers or with a NaN, 3 for a count mismatch.
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/no_numbers.txt "total mass unknown\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/nan.txt "total mass nan\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/extra.txt "total mass 2.105835884599240e+03 1\n")
+foreach(case "off;${CMAKE_CURRENT_SOURCE_DIR}/reference_off.txt;1"
+             "no_numbers;${CMAKE_CURRENT_BINARY_DIR}/no_numbers.txt;2"
+             "nan;${CMAKE_CURRENT_BINARY_DIR}/nan.txt;2"
+             "count;${CMAKE_CURRENT_BINARY_DIR}/extra.txt;3")
+  list(GET case 0 name)
+  list(GET case 1 other)
+  list(GET case 2 rc)
+  add_test(NAME numcmp_rejects_${name}
+           COMMAND ${CMAKE_COMMAND} "-DLAUNCH=${CMAKE_COMMAND}|-E|cat|${REF}"
+                   -DOUTFILE=${name}.out -DREF=${other} -DNUMCMP=$<TARGET_FILE:numcmp>
+                   -DRTOL=${RTOL} -DATOL=${ATOL} -DEXPECT_RC=${rc}
+                   -P ${CMAKE_CURRENT_SOURCE_DIR}/run_compare.cmake)
+endforeach()

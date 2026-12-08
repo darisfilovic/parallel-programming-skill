@@ -1,8 +1,10 @@
 /* numcmp FILE_A FILE_B REL_TOL ABS_TOL
  * Compares the numbers in two text files pair by pair. Words that are not numbers are
  * skipped. A pair matches when |a - b| <= ABS_TOL or |a - b| <= REL_TOL * max(|a|, |b|).
- * Exit 0: all pairs match. Exit 1: a mismatch or a different count. Exit 2: usage or
- * I/O error, so a broken test never passes by accident. */
+ * Exit 0: all pairs match. Exit 1: a value differs beyond the tolerance.
+ * Exit 2: usage or I/O error, a file without numbers, or a NaN, Inf or overflowing number.
+ * Exit 3: the files hold different counts of numbers.
+ * Distinct codes let a test that expects a mismatch accept only a real value mismatch. */
 #include <errno.h>
 #include <math.h>
 #include <stdio.h>
@@ -22,7 +24,12 @@ static int read_numbers(const char *path, double *v, int *n) {
         char *end;
         errno = 0;
         double x = strtod(word, &end);
-        if (end == word || *end != '\0' || errno == ERANGE || !isfinite(x)) continue;
+        if (end == word || *end != '\0') continue; /* not a number */
+        if (!isfinite(x) || (errno == ERANGE && fabs(x) == HUGE_VAL)) {
+            fprintf(stderr, "%s: not a finite number: %s\n", path, word);
+            fclose(f);
+            return -1;
+        }
         if (*n == MAXNUM) {
             fprintf(stderr, "%s: more than %d numbers\n", path, MAXNUM);
             fclose(f);
@@ -55,13 +62,13 @@ int main(int argc, char **argv) {
         return 2;
     }
     if (read_numbers(argv[1], a, &na) || read_numbers(argv[2], b, &nb)) return 2;
-    if (na == 0) {
-        fprintf(stderr, "%s: no numbers found\n", argv[1]);
-        return 1;
+    if (na == 0 || nb == 0) {
+        fprintf(stderr, "%s: no numbers found\n", na == 0 ? argv[1] : argv[2]);
+        return 2;
     }
     if (na != nb) {
         fprintf(stderr, "count differs: %d vs %d numbers\n", na, nb);
-        return 1;
+        return 3;
     }
     int fail = 0;
     for (int i = 0; i < na; i++) {
