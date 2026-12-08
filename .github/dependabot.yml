@@ -19,7 +19,7 @@ updates:
     # Dependabot's commit message for this package names it and links its repository, which
     # the commit-message scan rejects. It is bumped by hand with a neutral message instead.
     ignore:
-      - dependency-name: "@anthropic-ai/claude-code"
+      - dependency-name: "@anthropic-ai/*" # the CLI and its per-platform packages
     commit-message:
       prefix: ci
       include: scope
