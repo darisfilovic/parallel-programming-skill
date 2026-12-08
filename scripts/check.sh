@@ -135,9 +135,15 @@ run "eval regex graders" eval_regex_check
 run "plugin validate" claude plugin validate --strict plugins/parallel
 run "marketplace validate" claude plugin validate --strict .
 
-if [[ -f examples/Makefile ]]; then
-  run "examples: build and test" make -C examples test
+# No existence test: if the directory moves, this step must fail, not silently vanish.
+examples_dir=plugins/parallel/skills/parallel-programming/examples
+# A fresh build directory, so stale binaries built with older flags cannot pass.
+if ! examples_build="$(mktemp -d)"; then
+  echo "check.sh: cannot create a build directory for the examples; refusing to pass" >&2
+  exit 2
 fi
+trap 'rm -rf -- "${examples_build:?}"' EXIT
+run "examples: build and test" make -C "$examples_dir" test BUILD_ROOT="$examples_build"
 
 printf '\n'
 if ((${#failures[@]})); then
