@@ -1,6 +1,10 @@
 # Memory checks: Valgrind needs -g -O0 (at -O1 and above GCC can delete or fold the faulty
 # code and Valgrind then reports nothing). AddressSanitizer is a separate build, because the
 # two tools cannot run on the same binary.
+# pipefail, so a checker failing in front of grep fails the recipe. No -e: the negative
+# tests read the checker's exit code themselves.
+SHELL := /bin/bash
+.SHELLFLAGS := -o pipefail -c
 # GNU make predefines CC=cc, so "?=" would never apply; override with make CC=clang.
 CC = gcc
 WARN = -Wall -Wextra -Wpedantic -std=c17
@@ -21,11 +25,16 @@ $(BUILD)/%-asan: %.c
 	@mkdir -p $(BUILD)
 	$(CC) $(ASAN_CFLAGS) $< -o $@
 
+# Run both a found (3) and a not-found (42) value, and check the printed position.
 valgrind: $(BUILD)/fixed-vg
-	$(VALGRIND) $(abspath $(BUILD))/fixed-vg 3
+	$(VALGRIND) $(abspath $(BUILD))/fixed-vg 3 | grep -x 'position 3'
+	$(VALGRIND) $(abspath $(BUILD))/fixed-vg 42 | grep -x 'position -1'
 
 asan: $(BUILD)/fixed-asan
-	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 $(abspath $(BUILD))/fixed-asan 3
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 $(abspath $(BUILD))/fixed-asan 3 \
+		| grep -x 'position 3'
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 $(abspath $(BUILD))/fixed-asan 42 \
+		| grep -x 'position -1'
 
 # The buggy program must fail both checks with the checker's own exit code, not just crash.
 test: valgrind asan $(BUILD)/buggy-vg $(BUILD)/buggy-asan
