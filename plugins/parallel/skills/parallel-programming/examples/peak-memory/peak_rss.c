@@ -8,10 +8,11 @@
  *
  * Usage: peak_rss [MIB]   (default 256)
  * Exit status: 0 behaved as described, 1 an expectation failed, 2 bad argument, 3 out of
- * memory or a measurement failed.
+ * memory, a measurement failed or output could not be written.
  * Tested on Linux with glibc. The macOS branch follows the platform's documented behavior
  * but is untested here (no macOS runner in the default CI). */
 #include <errno.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -64,6 +65,11 @@ int main(int argc, char **argv) {
             return 2;
         }
     }
+    /* On a 32-bit size_t the byte count could wrap around (S-002). */
+    if ((unsigned long long)n_mib > SIZE_MAX / (1024 * 1024)) {
+        fprintf(stderr, "MIB too large for this platform's size_t\n");
+        return 2;
+    }
     size_t size = (size_t)n_mib * 1024 * 1024;
 
     long long before = peak_rss_bytes();
@@ -78,7 +84,9 @@ int main(int argc, char **argv) {
     for (size_t i = 0; i < size; i += 4096) ((volatile char *)p)[i] = 2;
 #endif
     long long after_malloc = peak_rss_bytes();
+#ifndef PEAK_RSS_NO_TOUCH
     memset(p, 1, size); /* first touch: every page becomes resident */
+#endif
     long long after_touch = peak_rss_bytes();
     if (before < 0 || after_malloc < 0 || after_touch < 0) {
         fprintf(stderr, "getrusage failed\n");
@@ -103,8 +111,10 @@ int main(int argc, char **argv) {
     }
 #if defined(__linux__)
     long long rss_used = status_field("VmRSS");
+#ifndef PEAK_RSS_NO_FREE /* test build only: keep the block, which must be detected */
     free(p);
     p = NULL;
+#endif
     /* glibc returns large blocks (mmap) to the system at free: current RSS drops, but the
      * high water mark keeps the peak. */
     long long rss_freed = status_field("VmRSS"), hwm = status_field("VmHWM");
@@ -119,12 +129,12 @@ int main(int argc, char **argv) {
         fprintf(stderr, "unexpected: VmHWM below the block size or RSS not released by free\n");
         ok = 0;
     }
-#else
-    free(p);
 #endif
+    free(p); /* NULL already, except on macOS and in the PEAK_RSS_NO_FREE test build */
     if (sum != (long long)(size / 4096)) {
         fprintf(stderr, "read-back mismatch\n");
         return 1;
     }
+    if (fflush(stdout) != 0 || ferror(stdout)) return 3;
     return ok ? 0 : 1;
 }
