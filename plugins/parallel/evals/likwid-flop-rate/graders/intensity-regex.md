@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: "(?<![\\d.,])0?\\.30{0,2}(?!\\d)\\s*(?:FLOPs?|flops?)\\s*(?:/|per)\\s*(?:B\\b|byte)"
+pattern: "(?<![\\d.,])0?\\.30*(?!\\d)(?:[\\s*~]|\\\\[,;:! ]|\\\\(?:text|mathrm)\\{)*(?:FLOPs?|F)\\s*(?:/|per)\\s*(?:(?:DRAM|memory)\\s+)?(?:B\\b|byte)"
 flags: i
 ---

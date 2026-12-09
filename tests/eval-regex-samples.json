@@ -368,7 +368,8 @@
       "a peak of 2,560 GFLOP/s",
       "about 2.56 TFLOP/s double precision",
       "$2560\\,\\text{GFLOP/s}$",
-      "2560 GF/s"
+      "2560 GF/s",
+      "2.560 TFLOP/s"
     ],
     "fail": [
       "1280 GFLOP/s",
@@ -377,7 +378,9 @@
       "2.56 GHz",
       "2560 MFLOP/s",
       "256 GFLOP/s",
-      "2.5 TFLOP/s"
+      "2.5 TFLOP/s",
+      "12.56 TFLOP/s",
+      "2560.5 GFLOP/s"
     ]
   },
   "stream-array-in-cache/theoretical-regex": {
@@ -394,7 +397,11 @@
       "96 GiB",
       "96 MB of L3",
       "960 GB/s",
-      "48 GB/s"
+      "48 GB/s",
+      "196 000 MB/s",
+      "96.5 GB/s",
+      "96 Gb/s",
+      "-96 GB/s"
     ]
   },
   "callgrind-long-run/sampling-regex": {
@@ -403,13 +410,16 @@
       "Intel VTune hotspots",
       "AMD uProf",
       "HPCToolkit (hpcrun)",
-      "perf  record --call-graph dwarf"
+      "perf  record --call-graph dwarf",
+      "profile it with HPCToolkit"
     ],
     "fail": [
       "use gprof",
       "run callgrind on a smaller input",
       "perf stat ./sim",
-      "the performance record shows"
+      "the performance record shows",
+      "perf recording",
+      "perfrecord"
     ]
   },
   "peak-memory-rss/units-regex": {
@@ -417,12 +427,20 @@
       "ru_maxrss is in kilobytes on Linux but in bytes on macOS.",
       "On macOS the value is in bytes, on Linux in KiB.",
       "Darwin reports bytes",
-      "ru_maxrss is reported in bytes on Mac"
+      "ru_maxrss is reported in bytes on Mac",
+      "macOS reports ru_maxrss in bytes, Linux in kilobytes."
     ],
     "fail": [
       "ru_maxrss is in kilobytes on both systems.",
       "ru_maxrss is in kilobytes on Linux.",
-      "The Mac version uses 1024 times more memory."
+      "The Mac version uses 1024 times more memory.",
+      "ru_maxrss is in bytes on Linux but in kilobytes on macOS",
+      "On the Mac it reports kilobytes, while Linux reports bytes",
+      "ru_maxrss is in bytes on this machine",
+      "On macOS, ru_maxrss is in kilobytes, not bytes",
+      "On macOS it is in kilobytes, so multiply by 1024 to get bytes",
+      "On Linux and macOS ru_maxrss is in kilobytes, not bytes",
+      "Linux uses bytes. macOS too"
     ]
   },
   "likwid-flop-rate/intensity-regex": {
@@ -430,7 +448,11 @@
       "48210.4 / 160700 = 0.30 FLOP/byte",
       "about 0.3 flops per byte",
       "0.300 FLOP/B",
-      "an intensity of .3 FLOPs/byte"
+      "an intensity of .3 FLOPs/byte",
+      "$0.30\\,\\text{FLOP/byte}$",
+      "0.3 F/B",
+      "0.30 FLOP/DRAM byte",
+      "0.3000 FLOP/byte"
     ],
     "fail": [
       "1.29 FLOP/byte",
@@ -439,7 +461,8 @@
       "0.03 FLOP/byte",
       "0.35 flops per byte",
       "3 FLOP/byte",
-      "10.3 FLOP/byte"
+      "10.3 FLOP/byte",
+      "0.3 GFLOP/s"
     ]
   }
 }
