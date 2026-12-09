@@ -7,7 +7,9 @@
  * annotation instead of forcing noinline everywhere.
  *
  * Usage: hotspot STEPS   (1 to 100000)
- * Exit status: 0 success, 2 bad argument, 3 out of memory. */
+ * It prints the total (stays 1) and the centre value (0.5 after one step, 0.375 after two),
+ * which pins down the stencil weights.
+ * Exit status: 0 success, 2 bad argument, 3 out of memory or output error. */
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -56,6 +58,7 @@ int main(int argc, char **argv) {
     /* The stencil weights sum to 1 and the boundary values stay 0, so the total stays 1
      * while the pulse is far from the edges (steps well below N/2 squared). */
     printf("sum %.12f\n", checksum(a, N));
+    printf("centre %.12f\n", a[N / 2]);
     free(a), free(b);
-    return 0;
+    return fflush(stdout) != 0 || ferror(stdout) ? 3 : 0;
 }
