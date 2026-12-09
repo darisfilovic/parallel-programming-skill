@@ -36,6 +36,10 @@ Tested example: `examples/wall-timer/` (wall time against `clock()`, warm-up, mi
   it rank 0 reports only its own work and hides load imbalance.
 - Better: time each rank on its own and reduce the times with `MPI_MAX`, `MPI_MIN` and the sum
   (for the mean). `max / mean` measures the imbalance.
+- Only subtract `MPI_Wtime()` values taken on the same rank. Each rank has its own clock;
+  differences of timestamps from different ranks (for example "start on rank 3 minus start on
+  rank 0") are meaningless unless the `MPI_WTIME_IS_GLOBAL` attribute of `MPI_COMM_WORLD` is
+  true, and even then reason about per-rank durations instead.
 - Barriers add synchronization; keep them out of production loops and use them only around
   timed regions.
 
