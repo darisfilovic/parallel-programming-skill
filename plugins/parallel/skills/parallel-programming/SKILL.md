@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory per rank or energy, when reporting performance results, when finding memory errors (out-of-bounds access, uninitialized values, leaks, buffer overflows) in C, C++ or Fortran code with Valgrind or sanitizers, when checking OpenMP or threaded code for data races, or when writing Makefiles or CMake/CTest builds and tests for parallel C, C++ or Fortran programs.
+description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory bandwidth, arithmetic intensity, memory per rank or energy, when building roofline models or measuring bandwidth (STREAM, triad), when profiling hot spots, call graphs, hardware counters, clock frequency or peak memory (perf, Callgrind, likwid, Intel Advisor), when reporting performance results, when finding memory errors (out-of-bounds access, uninitialized values, leaks, buffer overflows) in C, C++ or Fortran code with Valgrind or sanitizers, when checking OpenMP or threaded code for data races, or when writing Makefiles or CMake/CTest builds and tests for parallel C, C++ or Fortran programs.
 ---
 
 # Parallel programming
@@ -11,11 +11,12 @@ from a model or a measurement, never from intuition.
 ## Workflow
 
 1. **Model before coding.** Estimate the possible gain (Amdahl or Gustafson, theoretical peak,
-   memory per rank) and say whether the work is worth it. Show formulas and numbers.
+   memory per rank) and place the hot loops on a roofline (memory or compute bound). Say
+   whether the work is worth it. Show formulas and numbers.
 2. **Prepare.** Version control, reference output, tolerance-based regression tests, memory
    checks, two compilers. See `references/development-workflow.md`.
-3. **Measure.** Profile to find the hot spots; time with a monotonic wall clock, warm-up and
-   repeats. See `references/measuring-performance.md`.
+3. **Measure.** Profile to find the hot spots (`references/profiling.md`); time with a
+   monotonic wall clock, warm-up and repeats (`references/measuring-performance.md`).
 4. **Change one thing at a time**, rerun the tests, commit.
 5. **Verify and report.** Compare with the model, name the baseline, hardware, compiler, flags
    and problem size, and keep strong and weak scaling apart.
@@ -35,6 +36,18 @@ from a model or a measurement, never from intuition.
 - Accumulate large integer sums in 64-bit types and pass the matching MPI datatype
   (`MPI_INT64_T` for `int64_t`). Split work so every item is covered once for any rank count.
 - SMT threads share FP units: count physical cores for peak FLOP rate.
+- Classify a kernel before optimizing it: intensity (FLOP per byte moved) below the machine
+  balance (peak / bandwidth) means memory bound, and vectorizing or adding FMAs will not help;
+  cut the bytes instead. Use measured bandwidth for what code can reach.
+- Measure bandwidth with each array at least 4x the total last-level cache, threads pinned
+  and pages first touched in parallel. A result above the theoretical DRAM bandwidth
+  (`MT/s x 8 bytes x channels x sockets`, decimal GB/s) came from cache.
+- Profile an optimized build with `-g`, never `-O0`. Callgrind is tens of times slower and
+  serializes threads: use it on a small input; use a sampling profiler (`perf record -g`,
+  VTune, uProf) for full-size or threaded runs.
+- likwid's `DP [MFLOP/s]` already includes vector FLOPs; never add `AVX DP [MFLOP/s]` to it.
+  `ru_maxrss` is KiB on Linux but bytes on macOS; `malloc` memory is resident only after first
+  touch.
 - Compare a GPU against an optimized, vectorized, all-core CPU baseline, not against `-O0`
   single-threaded code. Report parallel speedup and architecture comparison separately, and
   name the CPU and GPU models with their generation or release year, the compilers and flags,
@@ -56,6 +69,12 @@ The material follows Robey and Zamora, *Parallel and High Performance Computing*
 - Intel Inspector is discontinued; use AddressSanitizer, UBSan and ThreadSanitizer (Archer for
   OpenMP).
 - `strdup` is standard C since C23.
+- Peak FLOP rate counts physical cores and every FMA unit, not hyperthreads. Bandwidth from
+  `MT/s x bytes` is decimal GB/s, not GiB/s.
+- likwid: `DP [MFLOP/s]` alone is the FLOP rate (the book adds the AVX rate again).
+- Open MPI 5 removed the C++ bindings (`-lmpi_cxx` in old ERT configs fails); Intel Advisor's
+  CLI is `advisor`; Parallel Studio became oneAPI; Intel Power Gadget is discontinued (use
+  PCM); hwloc dropped netloc in 2.10; `lstopo` needs no source-built cairo.
 
 ## References
 
@@ -64,7 +83,9 @@ Read only the file the task needs.
 | File | Read it for |
 | --- | --- |
 | `references/performance-models.md` | Amdahl, Gustafson, strong and weak scaling, theoretical peak, memory per rank, energy, fair speedup claims |
+| `references/performance-limits.md` | memory bandwidth, STREAM, arithmetic intensity, roofline, machine balance |
 | `references/measuring-performance.md` | timers, warm-up and repeats, timing MPI programs |
+| `references/profiling.md` | choosing a profiler, Callgrind, perf, likwid, Advisor, clock frequency, peak memory |
 | `references/development-workflow.md` | project plan, tolerance tests, CMake and CTest for MPI, choosing a parallel model |
 | `references/memory-correctness.md` | Valgrind, sanitizers, memory checks under MPI, common memory bugs |
 | `references/mpi-correctness.md` | integer overflow, MPI datatypes, even work splits, rank 0 output |
@@ -79,3 +100,8 @@ all). Copy and adapt them instead of writing from scratch:
 - `examples/memory-check/`: Makefile with Valgrind and ASan targets that fail on errors.
 - `examples/ctest-tolerance/`: CMake and CTest running MPI tests against a reference with a
   tolerance.
+- `examples/triad-bandwidth/`: triad bandwidth with the cache-size rule, first touch and
+  write-allocate counting.
+- `examples/roofline/`: peak, bandwidth, intensity and attainable rate calculator.
+- `examples/peak-memory/`: portable peak RSS, first touch, VmRSS and VmHWM.
+- `examples/callgrind-hotspot/`: Callgrind profile of an optimized build, checked hot spot.
