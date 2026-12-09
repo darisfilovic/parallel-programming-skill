@@ -32,6 +32,8 @@ number of processors.
   plus vectorization.
 - Get core counts, cache sizes and NUMA layout from `lscpu` and `lstopo` (hwloc), not from
   marketing pages.
+- Peak alone rarely limits real loops; compare it with memory bandwidth on a roofline
+  (`references/performance-limits.md`).
 
 ## Memory per rank and replicated data
 

@@ -25,6 +25,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   planning, and tolerance-based tests with CMake and CTest.
 - `scripts/eval-regex-check.mjs`, run by `scripts/check.sh`: checks every regex grader against
   sample answers that must pass and must fail.
+- Chapter 3 material (performance limits and profiling): references on memory bandwidth,
+  arithmetic intensity, the roofline and machine balance, and on profiling (Callgrind, perf,
+  likwid, Intel Advisor, clock frequency, peak memory), with the points where the book is
+  outdated or wrong. Four tested examples: a triad bandwidth kernel, a roofline calculator,
+  portable peak-memory measurement and a Callgrind hot-spot check. Five eval cases.
 
 ### Fixed
 
