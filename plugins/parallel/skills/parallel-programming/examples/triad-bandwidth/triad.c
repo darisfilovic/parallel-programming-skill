@@ -7,11 +7,17 @@
  * Usage: triad N_ELEMENTS REPS [LLC_BYTES]
  *   N_ELEMENTS  doubles per array (three arrays are allocated)
  *   REPS        timed repetitions after one untimed warm-up
- *   LLC_BYTES   total last-level cache of the cores used; detected with sysconf on glibc
- *               when omitted. Each array must be at least 4x this, or the run measures
- *               cache bandwidth, not memory bandwidth.
+ *   LLC_BYTES   total last-level cache of all cores used (sum over sockets and, on AMD,
+ *               over CCDs). Each array must be at least 4x this, or the run measures cache
+ *               bandwidth, not memory bandwidth. When omitted, sysconf is tried on glibc,
+ *               but it reports ONE L3 instance (one socket or one CCD), which is too small
+ *               on multi-socket and multi-CCD machines: pass the total instead.
  *
- * Exit status: 0 measured and verified, 1 wrong result, 2 bad arguments, 3 out of memory.
+ * The result line ends with "dram", "cache-resident" or "llc-unknown", so scripts that read
+ * stdout see whether the number is a memory bandwidth at all.
+ *
+ * Exit status: 0 measured and verified, 1 wrong result, 2 bad arguments, 3 out of memory or
+ * output error.
  * Rates are decimal GB/s (1e9 bytes/s), as STREAM prints decimal MB/s. */
 #include <errno.h>
 #include <limits.h>
@@ -46,7 +52,7 @@ static double *alloc_array(size_t n) {
 }
 
 static long long detect_llc(void) {
-#ifdef _SC_LEVEL3_CACHE_SIZE
+#if defined(_SC_LEVEL3_CACHE_SIZE) && !defined(TRIAD_NO_LLC_DETECT)
     long v = sysconf(_SC_LEVEL3_CACHE_SIZE);
     if (v > 0) return v;
 #endif
@@ -66,13 +72,13 @@ int main(int argc, char **argv) {
                                             ? SIZE_MAX / (3 * sizeof(double))
                                             : (size_t)LLONG_MAX);
     if (argc < 3 || argc > 4 || parse_long(argv[1], 1, max_n, &n) != 0 ||
-        parse_long(argv[2], 1, 1000000, &reps) != 0 ||
+        parse_long(argv[2], 1, 1000000, &reps) != 0 || /* reps fits the timing array */
         (argc == 4 && parse_long(argv[3], 1, LLONG_MAX, &llc) != 0)) {
         fprintf(stderr, "usage: %s N_ELEMENTS REPS [LLC_BYTES]  (all positive integers)\n",
                 argv[0]);
         return 2;
     }
-    const char *llc_src = argc == 4 ? "argument" : "sysconf";
+    const char *llc_src = argc == 4 ? "argument" : "sysconf, one L3 instance";
     if (argc != 4) llc = detect_llc();
     if (llc == 0) llc_src = "unknown";
 
@@ -106,7 +112,9 @@ int main(int argc, char **argv) {
     }
 
 #ifdef TRIAD_INJECT_ERROR
-    a[n / 2] = 0.0; /* test build only: proves that a wrong result fails the run */
+    /* Test builds only: 0, 1 or 2 corrupts the first, middle or last element, so the check
+     * is proven to cover the whole array. */
+    a[TRIAD_INJECT_ERROR == 0 ? 0 : TRIAD_INJECT_ERROR == 1 ? n / 2 : n - 1] = 0.0;
 #endif
     /* 1 + 3 * 2 = 7 is exact in binary floating point, so compare exactly. */
     long long bad = 0;
@@ -119,11 +127,20 @@ int main(int argc, char **argv) {
      * non-temporal stores the CPU first reads each line of a (write-allocate): 32 bytes. */
     double moved = 3.0 * array_bytes, moved_wa = 4.0 * array_bytes;
 
+    /* Median of an even count is the mean of the two middle times. */
+    double median = reps % 2 ? t[reps / 2] : 0.5 * (t[reps / 2 - 1] + t[reps / 2]);
+    const char *regime = llc == 0                             ? "llc-unknown"
+                         : array_bytes < 4.0 * (double)llc ? "cache-resident"
+                                                            : "dram";
+
     printf("threads %d  n %lld  array %.3f MB  llc %.3f MB (%s)\n", omp_get_max_threads(), n,
            array_bytes / 1e6, (double)llc / 1e6, llc_src);
     printf("triad best %.2f GB/s  median %.2f GB/s  (24 B/iter)  write-allocate %.2f GB/s "
-           "(32 B/iter)  runs %lld\n",
-           moved / t[0] / 1e9, moved / t[reps / 2] / 1e9, moved_wa / t[0] / 1e9, reps);
+           "(32 B/iter)  runs %lld  %s\n",
+           moved / t[0] / 1e9, moved / median / 1e9, moved_wa / t[0] / 1e9, reps, regime);
+    if (argc != 4 && llc > 0)
+        fprintf(stderr, "note: sysconf gives one L3 instance; on several sockets or CCDs pass "
+                        "the total as LLC_BYTES\n");
     if (llc == 0)
         fprintf(stderr, "warning: last-level cache size unknown; pass LLC_BYTES and make each "
                         "array at least 4x that size\n");
@@ -140,5 +157,6 @@ int main(int argc, char **argv) {
         return 1;
     }
     printf("check ok\n");
+    if (fflush(stdout) != 0 || ferror(stdout)) return 3; /* e.g. disk full */
     return 0;
 }
