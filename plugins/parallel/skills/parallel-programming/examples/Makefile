@@ -1,6 +1,6 @@
 # Builds and tests every example. Run: make -C <this directory> test
 # Open MPI refuses more ranks than cores unless told to oversubscribe; CI runners are small.
-SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory
+SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot
 # Detect the implementation from the same launcher the sub-makes use (MPIEXEC). Open MPI 4
 # prints "mpiexec (OpenRTE) 4.x", Open MPI 5 and later "mpiexec (Open MPI) 5.x".
 export MPIEXEC ?= mpiexec
