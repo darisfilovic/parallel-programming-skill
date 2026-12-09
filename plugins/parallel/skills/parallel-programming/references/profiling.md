@@ -113,7 +113,8 @@ likwid-perfctr -C 0-15 -g MEM_DP -m ./app    # only the marked regions (Marker A
   `OMP_NUM_THREADS`.
 - `DP [MFLOP/s]` already includes vector instructions weighted by their width (scalar x1,
   128-bit x2, 256-bit x4, 512-bit x8, FMA counted twice by the hardware event).
-  `AVX DP [MFLOP/s]` is the 256-bit part of that same total. Never add the two.
+  `AVX DP [MFLOP/s]` is the packed 256-bit part of that same total, plus the 512-bit part on
+  AVX-512 CPUs (checked in likwid's group files). Never add the two.
 - Use the `Sum` column for rates and volumes of the whole run, the `Avg` or per-core columns
   for ratios (CPI, intensity, clock). A summed ratio is meaningless.
 - Groups depend on the CPU: AMD Zen has no `MEM_DP` (its counter cannot separate single from

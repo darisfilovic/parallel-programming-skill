@@ -70,6 +70,9 @@ Run a triad (`a[i] = b[i] + s * c[i]`) or STREAM on all cores. Tested example:
 - The Empirical Roofline Toolkit (ERT, Berkeley Lab, Python 3 since 2020) measures each cache
   level and the FLOP ceiling automatically. Its sample configs link `-lmpi_cxx`; Open MPI 5
   removed the C++ bindings, so delete that flag (use `mpicc` or `mpicxx` as `ERT_CC`).
+- Untested here: the STREAM build flags, the ERT configuration change and the
+  `nersc-roofline` scripts follow their sources (STREAM 5.10 source, ERT repository, Open MPI
+  5 documentation) but were not run for this skill. The triad and roofline examples were.
 
 ## Arithmetic intensity
 
@@ -81,6 +84,9 @@ Run a triad (`a[i] = b[i] + s * c[i]`) or STREAM on all cores. Tested example:
   level.
 - Count the bytes the hardware moves, not the variables in the source: write-allocate adds a
   read per store miss, and reused data that stays in cache is not reloaded.
+- Count bytes the same way in the intensity and in the bandwidth you multiply it by. A STREAM
+  or triad rate counts 24 bytes per triad iteration, so pair it with 2/24; pairing 2/32 with
+  that rate counts write-allocate twice and under-states the bound by a quarter.
 - Tools disagree: some count whole cache lines, some only used data; some count the full
   vector width of masked instructions; some include integer ops. Compare intensities only
   from the same tool and method.
