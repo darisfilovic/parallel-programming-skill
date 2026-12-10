@@ -670,6 +670,25 @@ expect 2 "description: two description lines fail closed" $f "$sk/twice.md"
 expect 2 "description: missing file fails closed" $f "$sk/missing.md"
 expect 2 "description: no tracked skill files fails closed" $f
 expect 2 "description: ls-files failure fails closed" broken_git ls-files $f
+# Forms YAML would read as a longer or different value fail closed (review findings).
+printf -- '---\ndescription: short\n  %s\n---\n' "$d1024" > "$sk/cont.md"
+printf -- '---\ndescription:  >\n  %s\n---\n' "$d1024" > "$sk/twospace.md"
+printf -- '---\ndescription: "%s"\n---\n' "x" > "$sk/quoted.md"
+printf -- '---\ndescription: ok\n"description": %s\n---\n' "$d1024" > "$sk/dupkey.md"
+printf -- '---\n  description: x\n---\n' > "$sk/indented.md"
+printf -- '---\ndescription:\tx\n---\n' > "$sk/tab.md"
+printf -- '---\ndescription: ~\n---\n' > "$sk/tilde.md"
+printf -- '---\ndescription: null\n---\n' > "$sk/null.md"
+printf -- '---\nname: demo\ndescription: last line\n---\n' > "$sk/last.md"
+expect 2 "description: continuation line fails closed" $f "$sk/cont.md"
+expect 2 "description: block scalar after two spaces fails closed" $f "$sk/twospace.md"
+expect 2 "description: quoted value fails closed" $f "$sk/quoted.md"
+expect 2 "description: second key in another spelling fails closed" $f "$sk/dupkey.md"
+expect 2 "description: indented key fails closed" $f "$sk/indented.md"
+expect 2 "description: tab after the colon fails closed" $f "$sk/tab.md"
+expect 1 "description: ~ is an empty description" $f "$sk/tilde.md"
+expect 1 "description: null is an empty description" $f "$sk/null.md"
+expect 0 "description: last frontmatter line passes" $f "$sk/last.md"
 
 echo "test-checks: $passed passed, $failed failed"
 ((failed == 0))

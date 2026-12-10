@@ -39,20 +39,34 @@ for f in "${files[@]}"; do
   [[ "$first" == "---" ]] || fail "$f: no frontmatter"
   front="$(awk 'NR == 1 { next } /^---$/ { done = 1; exit } { print } END { if (!done) exit 3 }' "$f")" \
     || fail "$f: frontmatter is not closed"
-  desc_lines="$(grep -c '^description:' <<< "$front")" || true
+  # Every spelling of the key (indented, quoted, spaces before the colon) counts, so a second
+  # description cannot hide from the strict match below. grep -c: 1 means no match, 2 error.
+  status=0
+  desc_lines="$(grep -c -E "^[[:space:]]*[\"']?description[\"']?[[:space:]]*:" <<< "$front")" || status=$?
+  ((status <= 1)) || fail "$f: cannot search the frontmatter"
   if [[ "$desc_lines" == 0 ]]; then
     echo "skill-description-check: $f: no description" >&2
     bad=1
     continue
   fi
-  [[ "$desc_lines" == 1 ]] || fail "$f: more than one description line"
-  value="$(grep '^description:' <<< "$front")" || fail "$f: cannot read the description"
-  value="${value#description:}"
-  value="${value# }"
-  case "$value" in
-    '>'* | '|'*) fail "$f: block scalar descriptions are not supported" ;;
-  esac
-  if [[ -z "${value// /}" ]]; then
+  [[ "$desc_lines" == 1 ]] || fail "$f: more than one description key"
+  # Only one form is understood: "description:" at the start of the line, then nothing or
+  # one space and a plain, unquoted value on that line alone. Anything YAML could read as
+  # longer (block scalars, quotes, continuation lines, other spacing) is an error.
+  line="$(awk '/^description:/ { print; getline nxt; print nxt; exit }' <<< "$front")" \
+    || fail "$f: cannot read the description"
+  value="${line%%$'\n'*}"
+  next=""
+  [[ "$line" == *$'\n'* ]] && next="${line#*$'\n'}"
+  [[ "$next" == [[:space:]]* ]] && fail "$f: the description continues on the next line"
+  if [[ "$value" =~ ^description:[[:space:]]*$ ]]; then
+    value=""
+  elif [[ "$value" =~ ^description:\ ([^[:space:]\"\'\>\|].*)$ ]]; then
+    value="${BASH_REMATCH[1]}"
+  else
+    fail "$f: description is not a plain one-line value after 'description: '"
+  fi
+  if [[ -z "$value" || "$value" == "~" || "$value" == "null" ]]; then
     echo "skill-description-check: $f: empty description" >&2
     bad=1
   elif ((${#value} > max)); then
