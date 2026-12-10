@@ -640,5 +640,55 @@ printf '#!/usr/bin/env bash\nexit 1\n' > "$hooked/scripts/check.sh"
 in_hooked git commit -q -a -m "test: failing check script" >/dev/null
 expect 1 "hooks: failing check.sh blocks the push" in_hooked git push -q origin feat
 
+# --- skill-description-check -----------------------------------------------------------
+f=scripts/skill-description-check.sh
+sk="$work/skills"
+mkdir -p "$sk"
+skill_file() { # $1 = file, $2 = description line (empty string: no description line)
+  { echo '---'; echo 'name: demo'; [[ -n "$2" ]] && echo "$2"; echo '---'; echo 'Body.'; } > "$1"
+}
+d1024="$(printf 'x%.0s' $(seq 1 1024))"
+skill_file "$sk/ok.md" "description: Use when testing."
+skill_file "$sk/max.md" "description: $d1024"
+skill_file "$sk/long.md" "description: ${d1024}y"
+skill_file "$sk/none.md" ""
+skill_file "$sk/empty.md" "description: "
+skill_file "$sk/block.md" "description: >"
+printf 'name: demo\ndescription: x\n' > "$sk/nofront.md"
+printf -- '---\nname: demo\ndescription: x\n' > "$sk/open.md"
+printf -- '---\ndescription: a\ndescription: b\n---\n' > "$sk/twice.md"
+expect 0 "description: short description passes" $f "$sk/ok.md"
+expect 0 "description: exactly 1024 bytes passes" $f "$sk/max.md"
+expect 1 "description: 1025 bytes is rejected" $f "$sk/long.md"
+expect 1 "description: missing description is rejected" $f "$sk/none.md"
+expect 1 "description: empty description is rejected" $f "$sk/empty.md"
+expect 1 "description: one bad file among good ones fails" $f "$sk/ok.md" "$sk/long.md"
+expect 2 "description: block scalar fails closed" $f "$sk/block.md"
+expect 2 "description: no frontmatter fails closed" $f "$sk/nofront.md"
+expect 2 "description: unclosed frontmatter fails closed" $f "$sk/open.md"
+expect 2 "description: two description lines fail closed" $f "$sk/twice.md"
+expect 2 "description: missing file fails closed" $f "$sk/missing.md"
+expect 2 "description: no tracked skill files fails closed" $f
+expect 2 "description: ls-files failure fails closed" broken_git ls-files $f
+# Forms YAML would read as a longer or different value fail closed (review findings).
+printf -- '---\ndescription: short\n  %s\n---\n' "$d1024" > "$sk/cont.md"
+printf -- '---\ndescription:  >\n  %s\n---\n' "$d1024" > "$sk/twospace.md"
+printf -- '---\ndescription: "%s"\n---\n' "x" > "$sk/quoted.md"
+printf -- '---\ndescription: ok\n"description": %s\n---\n' "$d1024" > "$sk/dupkey.md"
+printf -- '---\n  description: x\n---\n' > "$sk/indented.md"
+printf -- '---\ndescription:\tx\n---\n' > "$sk/tab.md"
+printf -- '---\ndescription: ~\n---\n' > "$sk/tilde.md"
+printf -- '---\ndescription: null\n---\n' > "$sk/null.md"
+printf -- '---\nname: demo\ndescription: last line\n---\n' > "$sk/last.md"
+expect 2 "description: continuation line fails closed" $f "$sk/cont.md"
+expect 2 "description: block scalar after two spaces fails closed" $f "$sk/twospace.md"
+expect 2 "description: quoted value fails closed" $f "$sk/quoted.md"
+expect 2 "description: second key in another spelling fails closed" $f "$sk/dupkey.md"
+expect 2 "description: indented key fails closed" $f "$sk/indented.md"
+expect 2 "description: tab after the colon fails closed" $f "$sk/tab.md"
+expect 1 "description: ~ is an empty description" $f "$sk/tilde.md"
+expect 1 "description: null is an empty description" $f "$sk/null.md"
+expect 0 "description: last frontmatter line passes" $f "$sk/last.md"
+
 echo "test-checks: $passed passed, $failed failed"
 ((failed == 0))

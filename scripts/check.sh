@@ -133,6 +133,8 @@ eval_regex_check() {
 run "eval regex graders" eval_regex_check
 
 run "plugin validate" claude plugin validate --strict plugins/parallel
+# validate does not check the 1024-character limit of skill descriptions.
+run "skill descriptions" scripts/skill-description-check.sh
 run "marketplace validate" claude plugin validate --strict .
 
 # No existence test: if the directory moves, this step must fail, not silently vanish.
