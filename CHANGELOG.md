@@ -30,6 +30,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   likwid, Intel Advisor, clock frequency, peak memory), with the points where the book is
   outdated or wrong. Four tested examples: a triad bandwidth kernel, a roofline calculator,
   portable peak-memory measurement and a Callgrind hot-spot check. Five eval cases.
+- `scripts/skill-description-check.sh`, run by `scripts/check.sh`: fails when a skill
+  description is missing, empty or longer than 1024 characters, which the plugin validator
+  does not check.
+- A negative eval case: a Python profiling question must not load the skill.
 
 ### Fixed
 
