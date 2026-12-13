@@ -17,7 +17,7 @@
  * Usage: layout [N] [REPEATS]   (defaults 8000000 particles, 5 repeats; N a multiple of 8)
  * Prints the model, the minimum time of each layout and checks that all three agree within a
  * relative tolerance (the SIMD reduction sums in a different order). Exit 0 ok, 1 wrong result,
- * 2 bad arguments or allocation failure. */
+ * 2 bad arguments, 3 allocation or clock failure. */
 #include <errno.h>
 #include <float.h>
 #include <math.h>
@@ -47,11 +47,29 @@ struct particle_block {
 };
 _Static_assert(sizeof(struct particle_block) % 64 == 0, "block must fill whole cache lines");
 
+/* Seconds on the monotonic clock, or NAN if the clock cannot be read. */
 static double now(void)
 {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0)
+        return NAN;
     return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
+}
+
+/* malloc, or aligned_alloc when align > 0. Test builds (-DLAYOUT_TESTING) make the k-th call
+ * fail when LAYOUT_FAIL_ALLOC=k, so every allocation-failure path can be exercised. */
+static void *xalloc(size_t align, size_t bytes)
+{
+#ifdef LAYOUT_TESTING
+    static long calls = 0, fail_at = -1;
+    if (fail_at < 0) {
+        const char *e = getenv("LAYOUT_FAIL_ALLOC");
+        fail_at = e != NULL ? strtol(e, NULL, 10) : 0;
+    }
+    if (++calls == fail_at)
+        return NULL;
+#endif
+    return align > 0 ? aligned_alloc(align, bytes) : malloc(bytes);
 }
 
 static double pos_x(size_t i) { return (double)(i % 1000) * 1e-3; }
@@ -79,6 +97,9 @@ static double com_soa(const struct particles_soa *s, size_t n)
         mx += mass[i] * x[i];
         m += mass[i];
     }
+#ifdef LAYOUT_BREAK_NAN
+    return NAN; /* test-only broken build: a NaN result must fail the check */
+#endif
     return mx / m;
 }
 
@@ -124,13 +145,15 @@ int main(int argc, char *argv[])
         return 2;
     }
 
-    struct particle *aos = malloc(n * sizeof *aos);
+    /* Ten allocations; n * 64 cannot overflow after the check above. */
+    struct particle *aos = xalloc(0, n * sizeof *aos);
     struct particles_soa soa = {
-        malloc(n * sizeof(double)), malloc(n * sizeof(double)), malloc(n * sizeof(double)),
-        malloc(n * sizeof(double)), malloc(n * sizeof(double)), malloc(n * sizeof(double)),
-        malloc(n * sizeof(double)), malloc(n * sizeof(int))};
-    struct particle_block *blk = aligned_alloc(64, n / V * sizeof *blk); /* size: multiple of 64 */
-    int rc = 2;
+        xalloc(0, n * sizeof(double)), xalloc(0, n * sizeof(double)),
+        xalloc(0, n * sizeof(double)), xalloc(0, n * sizeof(double)),
+        xalloc(0, n * sizeof(double)), xalloc(0, n * sizeof(double)),
+        xalloc(0, n * sizeof(double)), xalloc(0, n * sizeof(int))};
+    struct particle_block *blk = xalloc(64, n / V * sizeof *blk); /* size: multiple of 64 */
+    int rc = 3;
     if (aos == NULL || blk == NULL || soa.x == NULL || soa.y == NULL || soa.z == NULL ||
         soa.vx == NULL || soa.vy == NULL || soa.vz == NULL || soa.mass == NULL ||
         soa.id == NULL) {
@@ -163,15 +186,21 @@ int main(int argc, char *argv[])
     double t_aos = INFINITY, t_soa = INFINITY, t_aosoa = INFINITY;
     double r_aos = 0.0, r_soa = 0.0, r_aosoa = 0.0;
     for (size_t r = 0; r < reps; r++) {
-        double t = now();
+        double t0 = now();
         r_aos = com_aos(aos, n);
-        t_aos = fmin(t_aos, now() - t);
-        t = now();
+        double t1 = now();
         r_soa = com_soa(&soa, n);
-        t_soa = fmin(t_soa, now() - t);
-        t = now();
+        double t2 = now();
         r_aosoa = com_aosoa(blk, n / V);
-        t_aosoa = fmin(t_aosoa, now() - t);
+        double t3 = now();
+        /* "!(x >= 0)" is also true for NaN, so a failed clock read cannot pass. */
+        if (!(t1 - t0 >= 0.0) || !(t2 - t1 >= 0.0) || !(t3 - t2 >= 0.0)) {
+            fprintf(stderr, "clock_gettime failed\n");
+            goto out;
+        }
+        t_aos = fmin(t_aos, t1 - t0);
+        t_soa = fmin(t_soa, t2 - t1);
+        t_aosoa = fmin(t_aosoa, t3 - t2);
     }
 
     printf("N %zu, min of %zu runs: AoS %.3f ms, SoA %.3f ms, AoSoA %.3f ms\n", n, reps,
@@ -181,8 +210,9 @@ int main(int argc, char *argv[])
     /* All terms are positive, so the relative rounding error of each sum stays below about
      * n * DBL_EPSILON whatever the summation order. */
     const double tol = 4.0 * (double)n * DBL_EPSILON;
-    if (!isfinite(r_aos) || fabs(r_soa - r_aos) > tol * fabs(r_aos) ||
-        fabs(r_aosoa - r_aos) > tol * fabs(r_aos)) {
+    /* Written so that a NaN in any result fails: every comparison with NaN is false. */
+    if (!isfinite(r_aos) || !(fabs(r_soa - r_aos) <= tol * fabs(r_aos)) ||
+        !(fabs(r_aosoa - r_aos) <= tol * fabs(r_aos))) {
         fprintf(stderr, "FAIL: results differ: AoS %.17g SoA %.17g AoSoA %.17g\n", r_aos, r_soa,
                 r_aosoa);
         rc = 1;
