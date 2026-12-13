@@ -73,11 +73,13 @@ compare layouts are in `references/performance-models.md`.
 - Split lookup keys from values (`int *key; int *value;`): a search then reads only keys.
 - **AoSoA** (`struct { double x[V], y[V], z[V]; } blocks[n / V]`) keeps fields contiguous in
   blocks of a vector length V and keeps each element's fields close. With V = 1 it is AoS, with
-  V = n it is SoA. It is meant to approach the better of the two, but measure: in
-  `examples/layout-aos-soa/` V = 8 was only 1.25x faster than AoS where SoA was 4.3x, and even
-  in L1 cache it ran 3x slower than SoA, because the 8-element inner loop restarts its vector
-  reduction every block. Longer blocks (V = 1024) came close to SoA. Prefer it when different
-  kernels use all fields together, or when one code must serve CPU and GPU.
+  V = n it is SoA. Pad each block to whole cache lines and align the array to 64 bytes, or a
+  64-byte field block straddles two lines. It is meant to approach the better of AoS and SoA,
+  but measure: in `examples/layout-aos-soa/` V = 8 (aligned, padded) was only about 1.2 to
+  1.35x faster than AoS where SoA was 4.3x, and even in L1 cache it ran about 3x slower than
+  SoA, so the cost was the short 8-element inner loop, not memory. Longer blocks (V = 1024)
+  came close to SoA. Prefer it when different kernels use all fields together, or when one
+  code must serve CPU and GPU.
 - A per-element method that writes one field (say `radius`) into a structure other threads
   read invalidates their cache lines (coherency traffic, see below). Keep outputs in separate
   arrays.
@@ -133,6 +135,7 @@ compare layouts are in `references/performance-models.md`.
 - It treats 64-byte cache lines as universal. Apple M-series macOS reports 128 bytes; query it.
 - C pointer-to-VLA indexing, mandatory since C23, gives contiguous 2D indexing without a
   row-pointer table; the book does not mention it.
-- Its AoSoA claim (close to the better of AoS and SoA) did not hold for a short-block reduction
-  measured here; treat it as something to measure.
+- Its AoSoA claim (close to the better of AoS and SoA) did not hold for a short-block
+  reduction measured here, even with aligned, padded blocks; treat it as something to
+  measure.
 - Gather costs grew on many Intel CPUs after the 2023 Downfall microcode update.

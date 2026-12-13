@@ -6,11 +6,13 @@
  * last-level cache the loop is memory bound, so SoA can approach 4x the AoS speed.
  *
  * Measured on a desktop x86 CPU (gcc 16 and clang 21, -O2, 32M particles): SoA 4.3x faster
- * than AoS, as modeled, but AoSoA with V = 8 only about 1.25x. The model is optimistic for
- * AoSoA here: even with all data in L1 cache the AoSoA loop ran 3x slower than SoA, because the
- * short inner loop restarts its vector reduction every 8 elements, and longer blocks (V = 1024)
- * brought it close to SoA. Measure before choosing AoSoA; it pays off when other kernels use
- * all fields of a particle together.
+ * than AoS, as modeled, but AoSoA with V = 8 only about 1.2 to 1.35x, with aligned and padded
+ * blocks. The shortfall is in the core, not in memory: with all data in L1 cache the AoSoA loop
+ * still ran about 3x slower than SoA. It comes from the short 8-element inner loop (per-block
+ * loop and reduction overhead; keeping the accumulators across blocks did not help, and the
+ * exact cause was not pinned down without a profiler). Longer blocks (V = 1024) came close to
+ * SoA. Measure before choosing AoSoA; it pays off when other kernels use all fields of a
+ * particle together.
  *
  * Usage: layout [N] [REPEATS]   (defaults 8000000 particles, 5 repeats; N a multiple of 8)
  * Prints the model, the minimum time of each layout and checks that all three agree within a
@@ -36,10 +38,14 @@ struct particles_soa {
 };
 
 #define V 8 /* AoSoA block: 8 doubles = one 64-byte cache line, one or two SIMD registers */
+/* 7 x 64 + 32 bytes, padded to 512 so that every field block of a 64-byte aligned array starts
+ * on a cache line; otherwise x[8] and mass[8] would each straddle two lines. */
 struct particle_block {
     double x[V], y[V], z[V], vx[V], vy[V], vz[V], mass[V];
     int id[V];
+    int pad[V];
 };
+_Static_assert(sizeof(struct particle_block) % 64 == 0, "block must fill whole cache lines");
 
 static double now(void)
 {
@@ -123,7 +129,7 @@ int main(int argc, char *argv[])
         malloc(n * sizeof(double)), malloc(n * sizeof(double)), malloc(n * sizeof(double)),
         malloc(n * sizeof(double)), malloc(n * sizeof(double)), malloc(n * sizeof(double)),
         malloc(n * sizeof(double)), malloc(n * sizeof(int))};
-    struct particle_block *blk = malloc(n / V * sizeof *blk);
+    struct particle_block *blk = aligned_alloc(64, n / V * sizeof *blk); /* size: multiple of 64 */
     int rc = 2;
     if (aos == NULL || blk == NULL || soa.x == NULL || soa.y == NULL || soa.z == NULL ||
         soa.vx == NULL || soa.vy == NULL || soa.vz == NULL || soa.mass == NULL ||

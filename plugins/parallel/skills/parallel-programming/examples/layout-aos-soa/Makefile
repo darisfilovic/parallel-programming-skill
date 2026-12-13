@@ -48,8 +48,12 @@ test: all
 	$(call expect_exit,2,$(BIN) 8 0)
 	$(call expect_exit,2,$(BIN) 8 1001)
 	$(call expect_exit,2,$(BIN) 8 1 1)
-	# Too large to allocate: a clean exit 2, not a crash.
+	# Too large for the argument check (n x 64 bytes would overflow size_t): exit 2.
 	$(call expect_exit,2,$(BIN) 2305843009213693944 1)
+	# Passes the argument check but cannot be allocated: exit 2 with the allocation message.
+	$(BIN) 288230376151711736 1 >/dev/null 2>$(BUILD)/alloc.err; rc=$$?; \
+	test $$rc -eq 2 || { echo "huge N: expected exit 2, got $$rc" >&2; exit 1; }
+	grep -qx 'allocation failed for N = 288230376151711736' $(BUILD)/alloc.err
 
 clean:
 	rm -rf $(BUILD)
