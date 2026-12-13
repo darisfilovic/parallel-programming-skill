@@ -464,5 +464,77 @@
       "10.3 FLOP/byte",
       "0.3 GFLOP/s"
     ]
+  },
+  "aos-vs-soa-particles/size-regex": {
+    "pass": [
+      "sizeof(struct particle) is 64 bytes",
+      "the struct is 64 B with padding",
+      "= 64-byte structure",
+      "so 64\\,bytes per particle"
+    ],
+    "fail": [
+      "the struct is 60 bytes",
+      "164 bytes",
+      "6.4 bytes",
+      "64 KB",
+      "a 64-bit x86 server",
+      "each line is 640 bytes"
+    ]
+  },
+  "multimat-traffic-model/full-regex": {
+    "pass": [
+      "about 800 MB for rho and vf",
+      "816 MB in total",
+      "roughly 0.8 GB",
+      "0.82 GB at 20 GB/s",
+      "about 824 megabytes"
+    ],
+    "fail": [
+      "8 MB of offsets",
+      "80 MB",
+      "8000 MB",
+      "0.08 GB",
+      "1.6 GB",
+      "40 ms",
+      "18.00 MB",
+      "0.85 GB"
+    ]
+  },
+  "ghost-exchange-latency/transfer-regex": {
+    "pass": [
+      "16000 B / 25 GB/s = 0.64 us",
+      "0.64 µs transfer",
+      "0.655 μs for 16 KiB",
+      "about .64 microseconds",
+      "0.64\\,\\mu s",
+      "640 ns",
+      "655 ns of transfer"
+    ],
+    "fail": [
+      "0.64 ms",
+      "64 ms per step",
+      "2.14 us",
+      "1.64 us",
+      "10.64 us",
+      "0.6 us",
+      "6.4 us",
+      "640 ms",
+      "0.64 s"
+    ]
+  },
+  "cache-conflict-stride/conflict-regex": {
+    "pass": [
+      "these are cache conflict misses",
+      "a conflict-miss problem",
+      "cache thrashing between rows",
+      "set aliasing: all rows map to one set",
+      "cache set conflicts"
+    ],
+    "fail": [
+      "a capacity miss",
+      "the matrix is 5 percent larger",
+      "no conflict here, it is bandwidth",
+      "branch misprediction"
+    ]
   }
 }
