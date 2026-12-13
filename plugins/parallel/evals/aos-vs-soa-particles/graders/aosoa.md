@@ -3,9 +3,7 @@ type: llm
 weight: 1
 ---
 
-PASS only if the answer explains when AoSoA helps or not here: AoSoA groups each field in
-blocks of a vector length (for example 8 doubles) inside a structure, so this loop gets the same
-contiguous, vectorizable `x` and `mass` blocks as SoA; it pays off mainly when other kernels use
-all fields of a particle together (or for GPUs and portability), and it costs more complex
-indexing or loop overhead, so it should be measured. An answer that calls AoSoA necessary for
-this loop alone FAILS.
+PASS only if the answer says AoSoA brings no real gain over SoA for this loop (it reads the same
+16 bytes per particle, or it is not needed here) and names at least one case where AoSoA can
+help, such as other kernels that use most fields of a particle together, or GPU and
+portability needs. FAIL an answer that calls AoSoA necessary for this loop.

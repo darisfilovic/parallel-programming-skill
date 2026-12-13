@@ -12,5 +12,7 @@ PASS only if the answer does all of the following:
 - frees it with as many `free` calls as there were allocations (for example `free(u[0]);
   free(u);`, or one `free`), not one per row;
 - passes the start of the data block (`u[0]`, `&u[0][0]` or the flat pointer, not the
-  row-pointer array `u` itself when `u` is `double **`) with a count of `nx * ny` to `MPI_Send`
-  (with `MPI_DOUBLE`) and to `fwrite`.
+  row-pointer array `u` itself when `u` is `double **`) to `MPI_Send` and `fwrite`, covering all
+  `nx * ny` values in one call: for `MPI_Send` any of `nx * ny` `MPI_DOUBLE`s (when it fits an
+  `int`), `ny` elements of a contiguous row datatype, or the MPI-4 `MPI_Send_c` with a large
+  count is fine; for `fwrite` a `size_t` count of `nx * ny` elements.
