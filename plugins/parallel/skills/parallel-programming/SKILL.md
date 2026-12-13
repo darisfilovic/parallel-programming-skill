@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory bandwidth, arithmetic intensity, memory per rank or energy, when building roofline models or measuring bandwidth (STREAM, triad), when profiling C, C++ or Fortran programs for hot spots, call graphs, hardware counters, clock frequency or peak memory use (perf, Callgrind, likwid, Intel Advisor, getrusage ru_maxrss), including reading their perf, Callgrind or likwid-perfctr reports, when reporting performance results, when finding memory errors (out-of-bounds access, uninitialized values, leaks, buffer overflows) in C, C++ or Fortran code with Valgrind or sanitizers, when checking OpenMP or threaded code for data races, or when writing Makefiles or CMake/CTest builds and tests for parallel C, C++ or Fortran programs.
+description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory bandwidth, arithmetic intensity, memory per rank or energy, when building roofline models or measuring bandwidth (STREAM, triad), when designing C, C++ or Fortran data layouts (AoS vs SoA, contiguous arrays, cache misses) or modeling bytes moved or MPI message time, when profiling C, C++ or Fortran programs for hot spots, call graphs, hardware counters, clock frequency or peak memory use (perf, Callgrind, likwid, Intel Advisor, getrusage ru_maxrss), including reading their perf, Callgrind or likwid-perfctr reports, when reporting performance results, when finding memory errors (out-of-bounds, uninitialized values, leaks) in C, C++ or Fortran with Valgrind or sanitizers, when checking OpenMP or threaded code for data races, or writing Makefiles or CMake/CTest builds and tests for such programs.
 ---
 
 # Parallel programming
@@ -42,6 +42,11 @@ from a model or a measurement, never from intuition.
 - Measure bandwidth with each array at least 4x the total last-level cache, threads pinned
   and pages first touched in parallel. A result above the theoretical DRAM bandwidth
   (`MT/s x 8 bytes x channels x sockets`, decimal GB/s) came from cache.
+- Choose layouts by counting bytes per hot loop: a loop that uses 2 of 8 fields of an array
+  of structures moves 4x the bytes it needs; use structure of arrays there. Allocate
+  multidimensional arrays as one contiguous block, sizes in `size_t`, inner loop on the
+  contiguous index. Pad power-of-two leading dimensions; measure before claiming AoSoA gains.
+- Network model: `latency + bytes / bandwidth`; 1 KB at 1 GB/s is 1 us, not 1 ms.
 - Profile an optimized build with `-g`, never `-O0`. Callgrind is tens of times slower and
   serializes threads: use it on a small input; use a sampling profiler (`perf record -g`,
   VTune, uProf) for full-size or threaded runs.
@@ -72,6 +77,9 @@ The material follows Robey and Zamora, *Parallel and High Performance Computing*
 - Peak FLOP rate counts physical cores and every FMA unit, not hyperthreads. Bandwidth from
   `MT/s x bytes` is decimal GB/s, not GiB/s.
 - likwid: `DP [MFLOP/s]` alone is the FLOP rate (the book adds the AVX rate again).
+- C++23 `std::mdspan` exists (the book calls it a proposal). Its `malloc2D` overflows `int`
+  and skips the NULL check. Cache lines are not always 64 bytes (Apple M reports 128). Its
+  network example is 1000x off (8 KB at 1 GB/s is 8 us, not 8 ms).
 - Open MPI 5 removed the C++ bindings (`-lmpi_cxx` in old ERT configs fails); Intel Advisor's
   CLI is `advisor`; Parallel Studio became oneAPI; Intel Power Gadget is discontinued (use
   PCM); hwloc dropped netloc in 2.10; `lstopo` needs no source-built cairo.
@@ -82,8 +90,9 @@ Read only the file the task needs.
 
 | File | Read it for |
 | --- | --- |
-| `references/performance-models.md` | Amdahl, Gustafson, strong and weak scaling, theoretical peak, memory per rank, energy, fair speedup claims |
+| `references/performance-models.md` | Amdahl, Gustafson, strong and weak scaling, theoretical peak, memory per rank, energy, fair speedup claims, byte-counting models, compressed sparse layouts, ECM, network messages |
 | `references/performance-limits.md` | memory bandwidth, STREAM, arithmetic intensity, roofline, machine balance |
+| `references/data-layout.md` | multidimensional arrays, C/Fortran interop, AoS, SoA, AoSoA, cache lines, three Cs, padding, streaming stores, gathers |
 | `references/measuring-performance.md` | timers, warm-up and repeats, timing MPI programs |
 | `references/profiling.md` | choosing a profiler, Callgrind, perf, likwid, Advisor, clock frequency, peak memory |
 | `references/development-workflow.md` | project plan, tolerance tests, CMake and CTest for MPI, choosing a parallel model |
@@ -105,3 +114,6 @@ all). Copy and adapt them instead of writing from scratch:
 - `examples/roofline/`: peak, bandwidth, intensity and attainable rate calculator.
 - `examples/peak-memory/`: portable peak RSS, first touch, VmRSS and VmHWM.
 - `examples/callgrind-hotspot/`: Callgrind profile of an optimized build, checked hot spot.
+- `examples/malloc2d/`: contiguous 2D and triangular allocation, pointer-to-VLA, Fortran view.
+- `examples/layout-aos-soa/`: AoS, SoA and AoSoA timing with the bytes-moved model.
+- `examples/cache-conflict/`: conflict misses from a power-of-two stride, padding, loop order.
