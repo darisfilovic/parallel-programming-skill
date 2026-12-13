@@ -24,7 +24,7 @@ static int check_layout(void)
     if (x == NULL)
         return fail("malloc2d(5, 7) returned NULL");
     int rc = 0;
-    if ((uintptr_t)x[0] % MALLOC2D_ALIGN != 0)
+    if ((uintptr_t)x[0] % 64 != 0) /* the literal, so a wrong MALLOC2D_ALIGN is caught */
         rc = fail("data block is not 64-byte aligned");
     for (size_t j = 0; j < jmax && rc == 0; j++) {
         if (x[j] != x[0] + j * imax)
@@ -155,12 +155,52 @@ static int check_vla_pointer(void)
 #endif
 }
 
+/* Every small shape: write every element (ASan and Valgrind catch a block that is too small,
+ * which the 64-byte round-up can hide for one shape) and check the alignment each time. */
+static int check_all_small_shapes(void)
+{
+    for (size_t jmax = 1; jmax <= 17; jmax++)
+        for (size_t imax = 1; imax <= 9; imax++) {
+            double **x = malloc2d(jmax, imax);
+            if (x == NULL)
+                return fail("malloc2d of a small shape returned NULL");
+            int bad = (uintptr_t)x[0] % 64 != 0;
+            for (size_t j = 0; j < jmax; j++)
+                for (size_t i = 0; i < imax; i++)
+                    x[j][i] = (double)(j * imax + i);
+            bad |= x[jmax - 1][imax - 1] != (double)(jmax * imax - 1);
+            free(x);
+            if (bad)
+                return fail("a small rectangular shape is misaligned or wrong");
+        }
+    for (size_t n = 1; n <= 40; n++) {
+        double **x = malloc2d_lower(n);
+        if (x == NULL)
+            return fail("malloc2d_lower of a small size returned NULL");
+        int bad = (uintptr_t)x[0] % 64 != 0;
+        size_t k = 0;
+        for (size_t j = 0; j < n; j++)
+            for (size_t i = 0; i <= j; i++)
+                x[j][i] = (double)k++;
+        bad |= x[n - 1][n - 1] != (double)(n * (n + 1) / 2 - 1);
+        free(x);
+        if (bad)
+            return fail("a small triangle is misaligned or wrong");
+    }
+    puts("ok shapes: every shape up to 17 x 9 and triangles up to 40 written and aligned");
+    return 0;
+}
+
 static int check_failures(void)
 {
     if (malloc2d(0, 4) != NULL || malloc2d(4, 0) != NULL || malloc2d_lower(0) != NULL)
         return fail("a zero dimension did not return NULL");
     if (malloc2d(SIZE_MAX / 2, 4) != NULL || malloc2d(4, SIZE_MAX / 4) != NULL)
         return fail("an overflowing size did not return NULL");
+    /* Products that wrap to a small number: only the imax > SIZE_MAX / jmax check stops them
+     * (2 x (SIZE_MAX/2 + 2) wraps to 2 elements). */
+    if (malloc2d(2, SIZE_MAX / 2 + 2) != NULL || malloc2d(16, SIZE_MAX / 16 + 2) != NULL)
+        return fail("a size that wraps to a small product did not return NULL");
     if (malloc2d_lower(SIZE_MAX) != NULL || malloc2d_lower(SIZE_MAX / 2) != NULL)
         return fail("an overflowing triangle did not return NULL");
     /* 1 PiB fits size_t but exceeds the user address space of current 64-bit systems (128 TiB
@@ -179,7 +219,7 @@ int main(int argc, char *argv[])
         return 2;
     }
     if (check_layout() || check_io(argv[1]) || check_fortran() || check_lower() ||
-        check_vla_pointer() || check_failures())
+        check_vla_pointer() || check_all_small_shapes() || check_failures())
         return 1;
     return 0;
 }

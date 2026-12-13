@@ -69,11 +69,15 @@ $(EXPECTED):
 	  'ok fortran: C u[j][i] is Fortran u(i+1, j+1), passed as u[0] without a copy' \
 	  'ok lower: 6 rows of 1..6 values, 21 contiguous doubles' \
 	  'ok vla: double (*u)[nx] = malloc(sizeof(double[ny][nx])) is one block' \
+	  'ok shapes: every shape up to 17 x 9 and triangles up to 40 written and aligned' \
 	  'ok failures: zero sizes, overflow and impossible sizes return NULL' > $@
 
 test: all $(EXPECTED)
+	# Each run must remove its scratch file again.
 	$(B)/test2d $(B)/io.bin > $(B)/out.txt && diff $(EXPECTED) $(B)/out.txt
+	test ! -e $(B)/io.bin
 	$(ASAN_ENV) $(B)/test2d-asan $(B)/io.bin > $(B)/out-asan.txt && diff $(EXPECTED) $(B)/out-asan.txt
+	test ! -e $(B)/io.bin
 	$(VALGRIND) $(B)/test2d-vg $(B)/io.bin > $(B)/out-vg.txt 2>$(B)/vg.err; rc=$$?; \
 	test $$rc -eq 0 || { cat $(B)/vg.err; echo "valgrind exit $$rc" >&2; exit 1; }
 	diff $(EXPECTED) $(B)/out-vg.txt
