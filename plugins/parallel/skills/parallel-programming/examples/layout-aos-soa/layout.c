@@ -1,0 +1,199 @@
+/* Array of structures (AoS), structure of arrays (SoA) and AoSoA for one loop that reads two of
+ * eight particle fields: the center of mass in x, sum(mass * x) / sum(mass).
+ *
+ * The model: AoS moves the whole 64-byte structure per particle (one cache line) but uses 16
+ * bytes of it; SoA and AoSoA move only the 16 bytes they use. For arrays far larger than the
+ * last-level cache the loop is memory bound, so SoA can approach 4x the AoS speed.
+ *
+ * Measured on a desktop x86 CPU (gcc 16 and clang 21, -O2, 32M particles): SoA 4.3x faster
+ * than AoS, as modeled, but AoSoA with V = 8 only about 1.25x. The model is optimistic for
+ * AoSoA here: even with all data in L1 cache the AoSoA loop ran 3x slower than SoA, because the
+ * short inner loop restarts its vector reduction every 8 elements, and longer blocks (V = 1024)
+ * brought it close to SoA. Measure before choosing AoSoA; it pays off when other kernels use
+ * all fields of a particle together.
+ *
+ * Usage: layout [N] [REPEATS]   (defaults 8000000 particles, 5 repeats; N a multiple of 8)
+ * Prints the model, the minimum time of each layout and checks that all three agree within a
+ * relative tolerance (the SIMD reduction sums in a different order). Exit 0 ok, 1 wrong result,
+ * 2 bad arguments or allocation failure. */
+#include <errno.h>
+#include <float.h>
+#include <math.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
+
+/* 7 doubles + 1 int = 60 bytes, padded to 64 on 64-bit ABIs where double is 8-byte aligned. */
+struct particle {
+    double x, y, z, vx, vy, vz, mass;
+    int id;
+};
+
+struct particles_soa {
+    double *x, *y, *z, *vx, *vy, *vz, *mass;
+    int *id;
+};
+
+#define V 8 /* AoSoA block: 8 doubles = one 64-byte cache line, one or two SIMD registers */
+struct particle_block {
+    double x[V], y[V], z[V], vx[V], vy[V], vz[V], mass[V];
+    int id[V];
+};
+
+static double now(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
+}
+
+static double pos_x(size_t i) { return (double)(i % 1000) * 1e-3; }
+static double mass_of(size_t i) { return 1.0 + (double)(i % 7); }
+
+static double com_aos(const struct particle *p, size_t n)
+{
+    double mx = 0.0, m = 0.0;
+    /* Same SIMD reduction as the others: only the layout differs. Strided fields need gathers
+     * or scalar loads, so the compiler may not vectorize this loop. */
+#pragma omp simd reduction(+ : mx, m)
+    for (size_t i = 0; i < n; i++) {
+        mx += p[i].mass * p[i].x;
+        m += p[i].mass;
+    }
+    return mx / m;
+}
+
+static double com_soa(const struct particles_soa *s, size_t n)
+{
+    const double *restrict x = s->x, *restrict mass = s->mass;
+    double mx = 0.0, m = 0.0;
+#pragma omp simd reduction(+ : mx, m)
+    for (size_t i = 0; i < n; i++) {
+        mx += mass[i] * x[i];
+        m += mass[i];
+    }
+    return mx / m;
+}
+
+static double com_aosoa(const struct particle_block *b, size_t nblocks)
+{
+    double mx = 0.0, m = 0.0;
+    for (size_t j = 0; j < nblocks; j++) {
+#pragma omp simd reduction(+ : mx, m)
+#ifdef LAYOUT_BREAK
+        /* Test-only broken build: skips the last element of each block. */
+        for (size_t i = 0; i < V - 1; i++) {
+#else
+        for (size_t i = 0; i < V; i++) { /* contiguous inner block: vectorizes */
+#endif
+            mx += b[j].mass[i] * b[j].x[i];
+            m += b[j].mass[i];
+        }
+    }
+    return mx / m;
+}
+
+/* Strict unsigned parse: digits only, no sign, no overflow. */
+static int parse_size(const char *s, size_t *out)
+{
+    if (s == NULL || *s < '0' || *s > '9')
+        return -1;
+    char *end;
+    errno = 0;
+    unsigned long long v = strtoull(s, &end, 10);
+    if (errno != 0 || *end != '\0' || v > SIZE_MAX)
+        return -1;
+    *out = (size_t)v;
+    return 0;
+}
+
+int main(int argc, char *argv[])
+{
+    size_t n = 8000000, reps = 5;
+    if (argc > 3 || (argc > 1 && parse_size(argv[1], &n) != 0) ||
+        (argc > 2 && parse_size(argv[2], &reps) != 0) || n == 0 || n % V != 0 ||
+        n > SIZE_MAX / sizeof(struct particle) || reps == 0 || reps > 1000) {
+        fprintf(stderr, "usage: %s [N multiple of %d] [REPEATS 1..1000]\n", argv[0], V);
+        return 2;
+    }
+
+    struct particle *aos = malloc(n * sizeof *aos);
+    struct particles_soa soa = {
+        malloc(n * sizeof(double)), malloc(n * sizeof(double)), malloc(n * sizeof(double)),
+        malloc(n * sizeof(double)), malloc(n * sizeof(double)), malloc(n * sizeof(double)),
+        malloc(n * sizeof(double)), malloc(n * sizeof(int))};
+    struct particle_block *blk = malloc(n / V * sizeof *blk);
+    int rc = 2;
+    if (aos == NULL || blk == NULL || soa.x == NULL || soa.y == NULL || soa.z == NULL ||
+        soa.vx == NULL || soa.vy == NULL || soa.vz == NULL || soa.mass == NULL ||
+        soa.id == NULL) {
+        fprintf(stderr, "allocation failed for N = %zu\n", n);
+        goto out;
+    }
+
+    for (size_t i = 0; i < n; i++) {
+        double x = pos_x(i), mass = mass_of(i);
+        aos[i] = (struct particle){x, 0.5, 0.25, 0.0, 0.0, 0.0, mass, (int)(i % 1000000)};
+        soa.x[i] = x;
+        soa.y[i] = 0.5;
+        soa.z[i] = 0.25;
+        soa.vx[i] = soa.vy[i] = soa.vz[i] = 0.0;
+        soa.mass[i] = mass;
+        soa.id[i] = (int)(i % 1000000);
+        struct particle_block *b = &blk[i / V];
+        size_t k = i % V;
+        b->x[k] = x;
+        b->y[k] = 0.5;
+        b->z[k] = 0.25;
+        b->vx[k] = b->vy[k] = b->vz[k] = 0.0;
+        b->mass[k] = mass;
+        b->id[k] = (int)(i % 1000000);
+    }
+
+    printf("struct particle: %zu bytes; the loop uses 16 of them\n", sizeof(struct particle));
+    printf("model bytes per particle: AoS %zu, SoA 16, AoSoA 16\n", sizeof(struct particle));
+
+    double t_aos = INFINITY, t_soa = INFINITY, t_aosoa = INFINITY;
+    double r_aos = 0.0, r_soa = 0.0, r_aosoa = 0.0;
+    for (size_t r = 0; r < reps; r++) {
+        double t = now();
+        r_aos = com_aos(aos, n);
+        t_aos = fmin(t_aos, now() - t);
+        t = now();
+        r_soa = com_soa(&soa, n);
+        t_soa = fmin(t_soa, now() - t);
+        t = now();
+        r_aosoa = com_aosoa(blk, n / V);
+        t_aosoa = fmin(t_aosoa, now() - t);
+    }
+
+    printf("N %zu, min of %zu runs: AoS %.3f ms, SoA %.3f ms, AoSoA %.3f ms\n", n, reps,
+           1e3 * t_aos, 1e3 * t_soa, 1e3 * t_aosoa);
+    printf("speedup over AoS: SoA %.2fx, AoSoA %.2fx\n", t_aos / t_soa, t_aos / t_aosoa);
+
+    /* All terms are positive, so the relative rounding error of each sum stays below about
+     * n * DBL_EPSILON whatever the summation order. */
+    const double tol = 4.0 * (double)n * DBL_EPSILON;
+    if (!isfinite(r_aos) || fabs(r_soa - r_aos) > tol * fabs(r_aos) ||
+        fabs(r_aosoa - r_aos) > tol * fabs(r_aos)) {
+        fprintf(stderr, "FAIL: results differ: AoS %.17g SoA %.17g AoSoA %.17g\n", r_aos, r_soa,
+                r_aosoa);
+        rc = 1;
+        goto out;
+    }
+    printf("ok: center of mass x = %.6f in all three layouts\n", r_aos);
+    rc = 0;
+out:
+    free(aos);
+    free(blk);
+    free(soa.x);
+    free(soa.y);
+    free(soa.z);
+    free(soa.vx);
+    free(soa.vy);
+    free(soa.vz);
+    free(soa.mass);
+    free(soa.id);
+    return rc;
+}
