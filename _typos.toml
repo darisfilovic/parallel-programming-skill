@@ -8,3 +8,7 @@ extend-exclude = [
   ".claude/",
   "materials/",
 ]
+
+[default.extend-identifiers]
+# HPE: Hewlett Packard Enterprise (Slingshot interconnect), not a misspelling of "hope".
+HPE = "HPE"
