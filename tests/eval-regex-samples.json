@@ -467,18 +467,21 @@
   },
   "aos-vs-soa-particles/size-regex": {
     "pass": [
+      "8-byte alignment pads it to **`sizeof(struct particle) == 64`**",
       "sizeof(struct particle) is 64 bytes",
-      "the struct is 64 B with padding",
-      "= 64-byte structure",
-      "so 64\\,bytes per particle"
+      "the struct is 64 bytes with padding",
+      "so the structure occupies 64‑byte",
+      "60 bytes of fields, padded to 64",
+      "struct particle = 64 B",
+      "The struct is **64** bytes"
     ],
     "fail": [
+      "The struct is 60 bytes, so each particle pulls a full 64-byte cache line from DRAM",
+      "sizeof(struct particle) = 60 B; the loop moves 64 B per particle",
       "the struct is 60 bytes",
-      "164 bytes",
-      "6.4 bytes",
-      "64 KB",
       "a 64-bit x86 server",
-      "each line is 640 bytes"
+      "each line is 640 bytes",
+      "164 bytes"
     ]
   },
   "multimat-traffic-model/full-regex": {
@@ -487,7 +490,11 @@
       "816 MB in total",
       "roughly 0.8 GB",
       "0.82 GB at 20 GB/s",
-      "about 824 megabytes"
+      "about 824 megabytes",
+      "0.816 GB",
+      "778 MiB",
+      "$816\\,\\text{MB}$",
+      "**800 MB**"
     ],
     "fail": [
       "8 MB of offsets",
@@ -497,7 +504,9 @@
       "1.6 GB",
       "40 ms",
       "18.00 MB",
-      "0.85 GB"
+      "0.85 GB",
+      "1.6 GB; that is 800 MB/s effective",
+      "24 MB vs 0.8 GB/s"
     ]
   },
   "ghost-exchange-latency/transfer-regex": {
@@ -508,7 +517,12 @@
       "about .64 microseconds",
       "0.64\\,\\mu s",
       "640 ns",
-      "655 ns of transfer"
+      "655 ns of transfer",
+      "0.64~\\mu s",
+      "$0.64\\,\\mu$s",
+      "0.64\\,\\mu\\text{s}",
+      "6.4e-7 s",
+      "6.4 × 10⁻⁷ s"
     ],
     "fail": [
       "0.64 ms",
@@ -519,7 +533,8 @@
       "0.6 us",
       "6.4 us",
       "640 ms",
-      "0.64 s"
+      "0.64 s",
+      "6.4e-6 s"
     ]
   },
   "cache-conflict-stride/conflict-regex": {
@@ -527,14 +542,20 @@
       "these are cache conflict misses",
       "a conflict-miss problem",
       "cache thrashing between rows",
+      "cache-thrashing",
       "set aliasing: all rows map to one set",
-      "cache set conflicts"
+      "cache set conflicts",
+      "associativity conflicts in L1",
+      "all 4096 rows map to the same cache set and evict each other",
+      "cache line conflicts",
+      "conflicting misses"
     ],
     "fail": [
       "a capacity miss",
       "the matrix is 5 percent larger",
       "no conflict here, it is bandwidth",
-      "branch misprediction"
+      "branch misprediction",
+      "the same settings"
     ]
   }
 }

@@ -1,5 +1,5 @@
 ---
 type: regex
-pattern: "conflict(?:\\s|-)+miss|cache\\s+thrash|(?:set|cache)(?:\\s|-)+(?:associativity\\s+)?(?:conflicts?|aliasing)"
+pattern: "conflict(?:\\s|-)+miss|conflicting\\s+misses|cache[\\s-]+(?:line\\s+)?(?:thrash|conflicts?)|associativity\\s+conflicts?|(?:set|cache)(?:\\s|-)+(?:associativity\\s+)?(?:conflicts?|aliasing)|same\\s+(?:cache\\s+)?set\\b"
 flags: i
 ---
