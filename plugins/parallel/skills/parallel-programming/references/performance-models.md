@@ -111,9 +111,11 @@ Worked example (book case study, numbers recomputed): 1e6 cells, 50 materials, 2
 - compressed: 1e6 filled pairs x 16 B = 16 MB, 4 MB of `int` offsets, plus `V` and the result:
   about 40 MB, about 2 ms: 20x faster. For `rho`, `vf`, `matid` and offsets it needs about
   24 MB instead of 800 MB.
-- Adding `if (vf > 0)` to the full matrix loop does not fix it: every `vf` must still be read,
-  the skipped `rho` values mostly share lines with loaded ones, and the rarely taken branch adds
-  mispredictions. Change the data structure instead.
+- Adding `if (vf > 0)` to the full matrix loop does not fix it: all 400 MB of `vf` must still
+  be read to evaluate the test, hardware prefetchers usually stream the skipped `rho` lines
+  anyway, and the rarely taken branch adds mispredictions and blocks vectorization. Even a
+  perfect skip of `rho` saves at most about 2x, against 20x for the compressed layout. Change
+  the data structure instead.
 
 ## Compressed sparse layouts
 
