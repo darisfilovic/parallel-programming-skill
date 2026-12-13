@@ -164,8 +164,8 @@ static int check_failures(void)
     if (malloc2d_lower(SIZE_MAX) != NULL || malloc2d_lower(SIZE_MAX / 2) != NULL)
         return fail("an overflowing triangle did not return NULL");
     /* 1 PiB fits size_t but exceeds the user address space of current 64-bit systems (128 TiB
-     * on x86-64 Linux; tested there only): the allocation must fail cleanly. (Valgrind rejects sizes above 2^63 as
-     * "fishy", so stay below that.) */
+     * on x86-64 Linux; tested there only): the allocation must fail cleanly. Stay below 2^63
+     * bytes, which Valgrind rejects as a "fishy" size. */
     if (malloc2d((size_t)1 << 30, (size_t)1 << 17) != NULL)
         return fail("an impossible allocation did not return NULL");
     puts("ok failures: zero sizes, overflow and impossible sizes return NULL");
