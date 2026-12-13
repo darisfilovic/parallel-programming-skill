@@ -12,8 +12,9 @@
  * Measured on a desktop x86 CPU (gcc -O2, n = 4096): about 150 ms per sweep unpadded, 16 ms
  * padded and a few ms in row order. Timings are printed, not checked: they depend on the cache.
  *
- * Usage: conflict [N] [REPEATS]  (defaults 4096 and 3). Exit 0 ok, 1 the three column sums
- * differ, 2 bad arguments or allocation failure. */
+ * Usage: conflict [N] [REPEATS]  (defaults 4096 and 3). Prints the times and the sum of all
+ * column sums. Exit 0 ok, 1 the three versions differ, 2 bad arguments, 3 allocation or clock
+ * failure. */
 #include <errno.h>
 #include <math.h>
 #include <stdint.h>
@@ -24,11 +25,28 @@
 
 #define PAD 8 /* doubles: one 64-byte cache line */
 
+/* Seconds on the monotonic clock, or NAN if the clock cannot be read. */
 static double now(void)
 {
     struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0)
+        return NAN;
     return (double)t.tv_sec + 1e-9 * (double)t.tv_nsec;
+}
+
+/* Test builds (-DCONFLICT_TESTING) make the k-th malloc fail when CONFLICT_FAIL_ALLOC=k. */
+static void *xmalloc(size_t bytes)
+{
+#ifdef CONFLICT_TESTING
+    static long calls = 0, fail_at = -1;
+    if (fail_at < 0) {
+        const char *e = getenv("CONFLICT_FAIL_ALLOC");
+        fail_at = e != NULL ? strtol(e, NULL, 10) : 0;
+    }
+    if (++calls == fail_at)
+        return NULL;
+#endif
+    return malloc(bytes);
 }
 
 static void column_order(const double *a, size_t n, size_t ld, double *colsum)
@@ -45,6 +63,9 @@ static void row_order(const double *a, size_t n, size_t ld, double *colsum)
 {
     for (size_t j = 0; j < n; j++)
         colsum[j] = 0.0;
+#ifdef CONFLICT_BREAK_ROW
+    n -= 1; /* test-only broken build: the last row is skipped, so s3 differs */
+#endif
     for (size_t i = 0; i < n; i++)
         for (size_t j = 0; j < n; j++)
             colsum[j] += a[i * ld + j];
@@ -80,7 +101,10 @@ static double time_kernel(kernel k, const double *a, size_t n, size_t ld, double
     for (size_t r = 0; r < reps; r++) {
         double t = now();
         k(a, n, ld, colsum);
-        best = fmin(best, now() - t);
+        double dt = now() - t;
+        if (!(dt >= 0.0)) /* also true for NaN: a failed clock read */
+            return NAN;
+        best = fmin(best, dt);
     }
     return best;
 }
@@ -95,11 +119,11 @@ int main(int argc, char *argv[])
         return 2;
     }
     size_t ldp = n + PAD;
-    double *a = malloc(n * n * sizeof *a);        /* n <= 16384: at most 2 GiB, no overflow */
-    double *ap = malloc(n * ldp * sizeof *ap);
-    double *s1 = malloc(n * sizeof *s1), *s2 = malloc(n * sizeof *s2);
-    double *s3 = malloc(n * sizeof *s3);
-    int rc = 2;
+    double *a = xmalloc(n * n * sizeof *a);       /* n <= 16384: at most 2 GiB, no overflow */
+    double *ap = xmalloc(n * ldp * sizeof *ap);
+    double *s1 = xmalloc(n * sizeof *s1), *s2 = xmalloc(n * sizeof *s2);
+    double *s3 = xmalloc(n * sizeof *s3);
+    int rc = 3;
     if (a == NULL || ap == NULL || s1 == NULL || s2 == NULL || s3 == NULL) {
         fprintf(stderr, "allocation failed for N = %zu\n", n);
         goto out;
@@ -113,6 +137,10 @@ int main(int argc, char *argv[])
     double t1 = time_kernel(column_order, a, n, n, s1, reps);
     double t2 = time_kernel(column_order, ap, n, ldp, s2, reps);
     double t3 = time_kernel(row_order, a, n, n, s3, reps);
+    if (!isfinite(t1) || !isfinite(t2) || !isfinite(t3)) {
+        fprintf(stderr, "clock_gettime failed\n");
+        goto out;
+    }
     printf("n %zu, stride %zu bytes, min of %zu runs\n", n, n * sizeof(double), reps);
     printf("column order, ld %zu: %.3f ms\n", n, 1e3 * t1);
     printf("column order, ld %zu: %.3f ms (%.1fx faster)\n", ldp, 1e3 * t2, t1 / t2);
@@ -124,7 +152,11 @@ int main(int argc, char *argv[])
         rc = 1;
         goto out;
     }
-    puts("ok: all three versions give the same column sums");
+    /* The total pins the fill pattern too: a fill that skipped elements would change it. */
+    double total = 0.0;
+    for (size_t j = 0; j < n; j++)
+        total += s1[j];
+    printf("ok: all three versions give the same column sums, total %.0f\n", total);
     rc = 0;
 out:
     free(a);
