@@ -34,6 +34,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   description is missing, empty or longer than 1024 characters, which the plugin validator
   does not check.
 - A negative eval case: a Python profiling question must not load the skill.
+- Chapter 4 material (data design and performance models): a data layout reference
+  (contiguous multidimensional arrays in C, C++ and Fortran, AoS, SoA and AoSoA, cache lines
+  and the three Cs, streaming stores and gathers) and new sections in the performance models
+  reference (counting bytes, compressed sparse layouts, the ECM model, network messages),
+  with the points where the book is outdated or wrong. Three tested examples: contiguous 2D
+  allocation with a Fortran view of the same block, AoS versus SoA versus AoSoA timing, and
+  cache conflict misses. Five eval cases and a negative case for JavaScript data layout.
+- CI installs gfortran for the Fortran interop example.
 
 ### Fixed
 
