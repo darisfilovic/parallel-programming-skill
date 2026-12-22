@@ -43,6 +43,12 @@ test: all
 	OMP_NUM_THREADS=1 $(B)/scan >/dev/null
 	OMP_DYNAMIC=false OMP_NUM_THREADS=4 $(B)/scan | tee $(B)/scan4.txt
 	grep -qx 'n 16777216, 4 threads' $(B)/scan4.txt
+	# Two threads: each part sum exceeds 32 bits.
+	OMP_NUM_THREADS=2 $(B)/scan >/dev/null
+	# A smaller team than omp_get_max_threads() promises.
+	OMP_THREAD_LIMIT=2 OMP_NUM_THREADS=4 $(B)/scan 1000 >/dev/null
+	# Slow prefix step: fails every time if a thread does not wait for it.
+	OMP_NUM_THREADS=4 $(B)/scan-faults 1000 >/dev/null
 	# Fewer elements than threads, and sizes that do not divide evenly.
 	for n in 1 2 3 6 7 8 1000 1001; do OMP_NUM_THREADS=7 $(B)/scan-san $$n >/dev/null || exit 1; done
 	$(call expect_fail,1,'^FAIL: two pass differs from the serial result$$',$(B)/scan-broken 100)

@@ -21,7 +21,7 @@ comma := ,
 RUN = $(MPIEXEC) -n $(1) $(MPIEXEC_PREFLAGS) $(B)/global_sum_mpi
 
 .PHONY: all test clean
-all: $(addprefix $(BUILD)/,global_sum global_sum_mpi global_sum-san global_sum-faults global_sum-fast)
+all: $(addprefix $(BUILD)/,global_sum global_sum-broken global_sum_mpi global_sum_mpi-broken global_sum-san global_sum-faults global_sum-fast)
 
 $(BUILD)/global_sum: global_sum.c sums.h
 	@mkdir -p $(BUILD)
@@ -30,6 +30,14 @@ $(BUILD)/global_sum: global_sum.c sums.h
 $(BUILD)/global_sum_mpi: global_sum_mpi.c sums.h
 	@mkdir -p $(BUILD)
 	$(MPICC) $(CFLAGS) $(DEFS) $< -o $@ -lm
+
+$(BUILD)/global_sum-broken: global_sum.c sums.h
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(DEFS) -DSUM_BREAK -fopenmp $< -o $@ -lm
+
+$(BUILD)/global_sum_mpi-broken: global_sum_mpi.c sums.h
+	@mkdir -p $(BUILD)
+	$(MPICC) $(CFLAGS) $(DEFS) -DSUM_BREAK $< -o $@ -lm
 
 # Test-only builds: sanitizers, allocation fault injection, and fast-math forced through.
 $(BUILD)/global_sum-san: global_sum.c sums.h
@@ -59,7 +67,7 @@ same_bits = test "$$(grep -hoE '^$(1) .*bits .*' $(2) | wc -l)" -eq $(words $(2)
 number_of_bits = $$(grep -hE '^$(1) .*bits ' $(2) | sed 's/.*bits //' | sort -u | wc -l)
 
 THREADS = 1 2 3 7
-RANKS = 1 2 3 4
+RANKS = 1 2 3 5
 test: all
 	for t in $(THREADS); do OMP_NUM_THREADS=$$t $(B)/global_sum 4194305 > $(B)/omp$$t.txt || exit 1; \
 	  grep -qx "threads $$t" $(B)/omp$$t.txt || { echo "not $$t threads" >&2; exit 1; }; done
@@ -79,6 +87,9 @@ test: all
 	for n in 1 2 7 8 9 127 128 129 4095 4096 4097; do \
 	  OMP_NUM_THREADS=3 $(B)/global_sum-san $$n >/dev/null || exit 1; done
 	$(call RUN,3) 2 >/dev/null
+	$(call expect_fail,1,'^FAIL: compensated sum is wrong',$(B)/global_sum-broken 1000)
+	$(call expect_fail,1,'^FAIL: error above the limit',$(MPIEXEC) -n 2 $(MPIEXEC_PREFLAGS) $(B)/global_sum_mpi-broken 1000)
+	$(if $(CLANG),,$(call expect_fail,1,'compensated sums need strict floating point',$(CC) $(CFLAGS) $(DEFS) -funsafe-math-optimizations -fopenmp -c global_sum.c -o $(B)/rejected.o))
 	# Fast-math: the header refuses to compile, and a forced build loses the Kahan correction.
 	$(call expect_fail,1,'compensated sums need strict floating point',$(CC) $(CFLAGS) $(DEFS) -ffast-math -fopenmp -c global_sum.c -o $(B)/rejected.o)
 	$(call expect_fail,1,'^FAIL: Kahan error',$(B)/global_sum-fast 4194304)

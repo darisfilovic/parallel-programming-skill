@@ -42,8 +42,9 @@ BRUTE = 'ok: both hashes match the brute-force search'
 test: all
 	OMP_NUM_THREADS=4 $(B)/amr_neighbors 256 4 | tee $(B)/amr.txt
 	grep -q '^ok: both hashes agree' $(B)/amr.txt
-	# Small meshes against brute force: one cell, no refinement, deep refinement.
-	for a in "1 0" "1 8" "2 1" "3 5" "32 0" "32 4"; do \
+	# Small meshes against brute force: one cell, no refinement, deep refinement. "2 2" has 16
+	# cells: without spare slots a failed search would never end. "8 4" makes a probe wrap.
+	for a in "1 0" "1 8" "2 1" "3 5" "2 2" "8 4" "32 0" "32 4"; do \
 	  OMP_NUM_THREADS=3 $(B)/amr_neighbors-san $$a > $(B)/amr.txt || exit 1; \
 	  grep -qx $(BRUTE) $(B)/amr.txt || { cat $(B)/amr.txt; echo "no brute-force check: $$a" >&2; exit 1; }; \
 	done

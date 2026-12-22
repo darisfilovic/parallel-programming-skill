@@ -16,6 +16,7 @@
 #include "sums.h"
 
 #include <errno.h>
+#include <float.h>
 #include <omp.h>
 #include <stdint.h>
 #include <stdio.h>
@@ -148,7 +149,8 @@ int main(int argc, char *argv[])
     printf("threads %d\n", threads);
     printf("n %zu, exact sum %.17g, min of %d runs\n", n, exact.hi, REPS);
     if ((rc = run("plain", sum_plain, x, n, exact, worst)) != 0 ||
-        (rc = run("long double", sum_long_double, x, n, exact, worst)) != 0 ||
+        (rc = run("long double", sum_long_double, x, n, exact,
+                  (double)n * (0.5 * (double)LDBL_EPSILON) + tight)) != 0 ||
         (rc = run("pairwise", sum_pairwise, x, n, exact, (128.0 + log2((double)n)) * u)) != 0 ||
         (rc = run("Kahan", sum_kahan, x, n, exact, tight)) != 0 ||
         (rc = run("Neumaier", sum_neumaier, x, n, exact, tight)) != 0 ||
@@ -162,6 +164,9 @@ int main(int argc, char *argv[])
         fprintf(stderr, "clock_gettime failed\n");
         goto out;
     }
+#ifdef SUM_BREAK
+    s *= 1.0 + 0x1p-50; /* test-only broken build */
+#endif
     double e = rel_error(s, exact);
     printf("%-12s error %9.2e  %8.3f ms\n", "omp blocks", e, 1e3 * dt);
     /* Hexadecimal floats show every bit, so runs can be compared as text. */
@@ -170,10 +175,13 @@ int main(int argc, char *argv[])
 
     /* Neumaier, not Kahan, survives a term larger than the running sum. */
     const double big[4] = {1.0, 1e100, 1.0, -1e100};
+    /* The same terms with one per lane: big has only 4 terms and never enters the lanes. */
+    const double lanes[8] = {1.0, 1e100, 1.0, -1e100};
     printf("1 + 1e100 + 1 - 1e100: plain %g, Kahan %g, Neumaier %g, two-sum %g\n",
            sum_plain(big, 4), sum_kahan(big, 4), sum_neumaier(big, 4), sum_dd(big, 4).hi);
     rc = 1;
-    if (!(fabs(e) <= tight) || sum_neumaier(big, 4) != 2.0 || sum_dd(big, 4).hi != 2.0) {
+    if (!(fabs(e) <= tight) || sum_neumaier(big, 4) != 2.0 || sum_dd(big, 4).hi != 2.0 ||
+        sum_dd(lanes, 8).hi != 2.0) {
         fprintf(stderr, "FAIL: compensated sum is wrong\n");
         goto out;
     }

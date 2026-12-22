@@ -45,6 +45,14 @@ static void *xmalloc(size_t bytes)
     return malloc(bytes);
 }
 
+/* Test builds sleep here, so a thread that does not wait for the offsets reads them too early. */
+static void test_delay(void)
+{
+#ifdef SCAN_TESTING
+    nanosleep(&(struct timespec){.tv_nsec = 20000000}, NULL);
+#endif
+}
+
 /* Exclusive: y[i] = x[0] + ... + x[i-1], y[0] = 0. */
 static void scan_serial(const int64_t *restrict x, int64_t *restrict y, size_t n)
 {
@@ -89,8 +97,11 @@ static void scan_two_pass(const int64_t *restrict x, int64_t *restrict y, size_t
         offset[t + 1] = s; /* one write per thread: false sharing does not matter here */
 #pragma omp barrier
 #pragma omp single
-        for (int k = 0; k < p; k++)
-            offset[k + 1] += offset[k];
+        {
+            test_delay();
+            for (int k = 0; k < p; k++)
+                offset[k + 1] += offset[k];
+        }
         /* the implicit barrier of single publishes the offsets */
         s = offset[t];
         for (size_t i = lo; i < hi; i++) {
@@ -122,6 +133,7 @@ static size_t filter(const int64_t *restrict x, int64_t *restrict out, size_t n,
 #pragma omp barrier
 #pragma omp single
         {
+            test_delay();
             team = p;
             for (int k = 0; k < p; k++)
                 offset[k + 1] += offset[k];

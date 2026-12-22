@@ -117,7 +117,7 @@ int main(int argc, char *argv[])
     }
     /* Cell edges of a 1D mesh with cell sizes 2, 4, 8, 16 or 32, shuffled. */
     uint64_t s = 12345;
-    double pos = 0.0;
+    double pos = -1000.5; /* negative, and off the bucket grid */
     for (size_t i = 0; i < n; i++) {
         s = s * 6364136223846793005u + 1442695040888963407u; /* 64-bit LCG, high bits used */
         x[i] = pos;
@@ -168,6 +168,21 @@ int main(int argc, char *argv[])
         hash_sort(outlier, 2, MIN_DIFF, 100, r) != SORT_RANGE ||
         hash_sort(nan_key, 2, MIN_DIFF, 100, r) != SORT_RANGE ||
         hash_sort(inf_key, 2, MIN_DIFF, 100, r) != SORT_RANGE) {
+        fprintf(stderr, "FAIL: invalid keys were not refused\n");
+        goto out;
+    }
+    /* Far from zero, and all negative. The bucket limit is tight, so the table must start at the
+     * smallest key. */
+    const double far[3] = {1e6 + 5.0, 1e6, 1e6 + 2.5}, neg[3] = {-3.0, -8.0, -5.5};
+    if (hash_sort(far, 3, MIN_DIFF, 3, r) != SORT_OK || r[0] != far[1] || r[1] != far[2] ||
+        r[2] != far[0] || hash_sort(neg, 3, MIN_DIFF, 3, r) != SORT_OK || r[0] != neg[1] ||
+        r[1] != neg[2] || r[2] != neg[0]) {
+        fprintf(stderr, "FAIL: shifted keys are refused or sorted wrongly\n");
+        goto out;
+    }
+    /* A collision with the key at index 0. */
+    const double first[2] = {0.0, 1.0};
+    if (hash_sort(first, 2, MIN_DIFF, 100, r) != SORT_COLLISION) {
         fprintf(stderr, "FAIL: invalid keys were not refused\n");
         goto out;
     }

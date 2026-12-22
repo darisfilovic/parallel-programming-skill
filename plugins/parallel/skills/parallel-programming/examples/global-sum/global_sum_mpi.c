@@ -141,6 +141,11 @@ int main(int argc, char *argv[])
     MPI_Type_contiguous(2, MPI_DOUBLE, &dd_type);
     MPI_Type_commit(&dd_type);
     MPI_Op_create(dd_sum_op, 1, &dd_op);
+    /* The operation itself: every element, and no correction lost. */
+    dd in[2] = {{1e100, 0.0}, {1.0, 0.0}}, inout[2] = {{1.0, 0.0}, {1e100, 0.0}};
+    MPI_Reduce_local(in, inout, 2, dd_type, dd_op);
+    int op_ok = inout[0].hi == 1e100 && inout[0].lo == 1.0 && inout[1].hi == 1e100 &&
+                inout[1].lo == 1.0;
 
     for (size_t i = 0; i < local_n; i++)
         x[i] = leblanc(lo + i, n);
@@ -151,6 +156,13 @@ int main(int argc, char *argv[])
 
     int fail = 0;
     if (rank == 0) {
+#ifdef SUM_BREAK
+        easy.blocks.hi *= 1.0 + 0x1p-50; /* test-only broken build */
+#endif
+        if (!op_ok) {
+            fprintf(stderr, "FAIL: the MPI operation loses a correction or an element\n");
+            fail = 1;
+        }
         dd exact = leblanc_exact(n);
         double ep = rel_error(easy.plain, exact), ed = rel_error(easy.reduced.hi, exact);
         double eb = rel_error(easy.blocks.hi, exact);

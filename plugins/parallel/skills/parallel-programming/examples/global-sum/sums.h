@@ -140,10 +140,10 @@ static inline dd leblanc_exact(size_t n)
     return dd_add(two_prod((double)(n / 2), HIGH), two_prod((double)(n - n / 2), LOW));
 }
 
-/* Data that nearly cancels: random magnitudes over 60 binary orders, and the same values again,
- * negated and scaled by 1 + 2^-48. So few digits survive that even a dd sum depends on the
- * grouping, which is what a test of bitwise reproducibility needs: on easy data every accurate
- * method rounds to the same double. */
+/* Data that cancels: random magnitudes over 97 binary orders, then the same values negated in
+ * reverse order. The exact sum is 0, so what a dd sum returns is only its rounding error,
+ * which depends on the grouping. A test of bitwise reproducibility needs that: on easy data every
+ * accurate method rounds to the same double. */
 static inline double cancelling(size_t i, size_t n)
 {
     size_t k = i < n / 2 ? i : n - 1 - i;
@@ -153,8 +153,8 @@ static inline double cancelling(size_t i, size_t n)
     z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9u;
     z = (z ^ (z >> 27)) * 0x94D049BB133111EBu;
     z ^= z >> 31;
-    double v = ldexp((double)(z >> 11), -(int)((z & 0x7ff) % 60));
-    return i < n / 2 ? v : -v * (1.0 + 0x1p-48);
+    double v = ldexp((double)(z >> 11), -(int)((z & 0x7ff) % 97));
+    return i < n / 2 ? v : -v;
 }
 
 /* (s - exact) / exact without losing the difference to rounding. */
