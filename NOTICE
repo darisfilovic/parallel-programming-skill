@@ -10,4 +10,11 @@ Computing" by Robert Robey and Yuliana Zamora, Manning Publications:
   Copyright 2019-2021 Robert Robey, Yuliana Zamora, and Manning Publications
   Licensed under the Apache License, Version 2.0
 
+The C code in the eval case amr-neighbor-hash is adapted from LANL PerfectHash:
+  https://github.com/lanl/PerfectHash
+  Copyright 2012-2019 Triad National Security, LLC (LANL Copyright Disclosure
+  C13002/LA-CC-12-022)
+  Licensed under the Apache License, Version 2.0
+  The code was modified and is not the version available from LANL.
+
 The text of the book is not reproduced in this project.
