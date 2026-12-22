@@ -4,7 +4,8 @@
  *
  * Every loop is compared with a serial version. Built with -DFALSE_PROMISE one loop
  * uses the bare pragma, and the comparison fails (checked by "make test").
- * Exit status: 0 ok, 1 wrong result, 2 usage. */
+ * Exit status: 0 ok, 1 wrong result, 2 usage, 4 CPU lacks the instructions of this build. */
+#include <assert.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -52,10 +53,12 @@ __attribute__((noinline)) static void recurrence(int n, double *restrict a, cons
 }
 
 /* Read after write at a distance known only at run time. No compiler can see that the bare pragma
- * is wrong for a small lag. Correct: "lag" iterations at a time are independent of each other. */
+ * is wrong for a small lag. Correct: "lag" iterations at a time are independent of each other.
+ * lag must be at least 1. */
 __attribute__((noinline)) static void lagged(int n, int lag, double *restrict a,
                                              const double *restrict b)
 {
+    assert(lag > 0);
 #ifdef FALSE_PROMISE
 #pragma omp simd
     for (int i = lag; i < n; i++)
@@ -96,6 +99,17 @@ int main(int argc, char **argv)
     if (argc > 1) {
         fprintf(stderr, "usage: dependence (no arguments)\n");
         return 2;
+    }
+    int cpu_ok = 1;
+#if defined(__x86_64__) && defined(__AVX2__)
+    cpu_ok = __builtin_cpu_supports("avx2") != 0;
+#endif
+#if defined(__x86_64__) && defined(__AVX512F__)
+    cpu_ok = cpu_ok && __builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512vl");
+#endif
+    if (!cpu_ok) {
+        fprintf(stderr, "this CPU lacks the instructions of this build; rebuild with another ISA\n");
+        return 4;
     }
     static int bin[N];
     static double x[N], b[N], a[N], ref[N];

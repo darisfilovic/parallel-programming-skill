@@ -7,14 +7,18 @@
  * No static buffers, so the functions can be called from several threads. */
 #include "simd_sum.h"
 
+/* Before the other headers: the intrinsics are inline functions in immintrin.h, and the pragma
+ * covers only code that follows it. */
+#if defined(__clang__)
+#pragma clang fp reassociate(off)
+#elif defined(__GNUC__) && __GNUC__ < 12 /* has no __ASSOCIATIVE_MATH__ for the check above */
+#pragma GCC optimize("no-associative-math")
+#endif
+
 #include <math.h>
 #include <string.h>
 #ifdef __x86_64__
 #include <immintrin.h>
-#endif
-
-#ifdef __clang__
-#pragma clang fp reassociate(off)
 #endif
 
 /* Adds v to the pair (*s, *c). Exact error of each addition, for any order of magnitudes. */
@@ -45,6 +49,9 @@ static double finish(const double *lane_s, const double *lane_c, size_t lanes, c
         c += lane_c[k];
     for (size_t i = done; i < n; i++)
         add(&s, &c, x[i]);
+#ifdef NO_CORRECTION /* test build: the checks must notice this */
+    c = 0.0;
+#endif
     return isfinite(s + c) ? s + c : sum_plain(x, n);
 }
 
@@ -115,21 +122,15 @@ __attribute__((target("avx512f"))) double sum_avx512(const double *x, size_t n)
 }
 #endif
 
-const sum_version *sum_versions(size_t *count)
+size_t sum_versions(sum_version v[MAX_SUM_VERSIONS])
 {
-    static sum_version v[] = {
-#ifdef __x86_64__
-        {"avx512", sum_avx512, 0},
-        {"avx2", sum_avx2, 0},
-#endif
-        {"vecext", sum_vecext, 1},
-        {"scalar", sum_scalar, 1},
-    };
+    size_t n = 0;
 #ifdef __x86_64__
     /* Also checks that the operating system saves the wide registers. */
-    v[0].supported = __builtin_cpu_supports("avx512f") != 0;
-    v[1].supported = __builtin_cpu_supports("avx2") != 0;
+    v[n++] = (sum_version){"avx512", sum_avx512, __builtin_cpu_supports("avx512f") != 0};
+    v[n++] = (sum_version){"avx2", sum_avx2, __builtin_cpu_supports("avx2") != 0};
 #endif
-    *count = sizeof v / sizeof v[0];
-    return v;
+    v[n++] = (sum_version){"vecext", sum_vecext, 1};
+    v[n++] = (sum_version){"scalar", sum_scalar, 1};
+    return n;
 }

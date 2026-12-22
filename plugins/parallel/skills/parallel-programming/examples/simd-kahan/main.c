@@ -49,6 +49,12 @@ static int small_cases(const sum_version *v)
                 x[0] = 1e100;
                 x[n - 1] = -1e100;
                 bad |= expect(v->name, "cancellation", n, v->fn(x, n), (double)(n - 2));
+                if (n > 2) { /* large terms after a small sum */
+                    x[0] = 1.0;
+                    x[n / 2] = 1e100;
+                    bad |= expect(v->name, "small before large", n, v->fn(x, n), (double)(n - 2));
+                    x[0] = 1e100;
+                }
                 x[n / 2] = INFINITY;
                 bad |= expect(v->name, "infinity", n, v->fn(x, n), INFINITY);
                 x[0] = NAN;
@@ -98,14 +104,17 @@ int main(int argc, char **argv)
         x[i] = i < n / 2 ? 0.1 : 1e-10;
     double want = 0.1 * (double)(n / 2) + 1e-10 * (double)(n - n / 2), t;
 
-    size_t count;
-    const sum_version *v = sum_versions(&count);
+    sum_version v[MAX_SUM_VERSIONS];
+    size_t count = sum_versions(v), best = 0;
+    while (!v[best].supported) /* the scalar version always is */
+        best++;
+    printf("best version for this CPU: %s\n", v[best].name);
     int bad = 0;
     double s = timed(sum_plain, x, n, &t);
     printf("%-8s error %8.1e  %7.3f ms\n", "plain", fabs(s - want) / want, t);
     for (size_t k = 0; k < count; k++) {
         if (!v[k].supported) {
-            printf("%-8s not supported by this CPU, not tested\n", v[k].name);
+            printf("%-8s SKIPPED: not supported by this CPU\n", v[k].name);
             continue;
         }
         int rc = small_cases(&v[k]);

@@ -3,7 +3,9 @@
 #ifndef KERNELS_H
 #define KERNELS_H
 
+#ifndef REAL_CELL /* a test build overrides it to break the mask */
 #define REAL_CELL 1
+#endif
 #define NO_LIMIT 1.0e20
 
 #define TIMESTEP_ARGS                                                                              \

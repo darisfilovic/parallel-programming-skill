@@ -81,6 +81,27 @@ static int check(const char *name, double got, double want, double tol, double t
     return 1;
 }
 
+/* Makes each real cell the minimum once, so a kernel that skips any cell is noticed. */
+static int every_cell(const mesh *m)
+{
+    int bad = 0, n = m->n < 1000 ? m->n : 1000;
+    for (int i = 0; i < n; i++) {
+        if (i % 7 == 3)
+            continue;
+        double u = m->U[i], w = sqrt(G * m->H[i]);
+        m->U[i] = 1000.0;
+        double want = SIGMA / ((1000.0 + w) / m->dx[i] + (fabs(m->V[i]) + w) / m->dy[i]);
+        double a = timestep_reduction_vector(n, G, SIGMA, m->type, m->H, m->U, m->V, m->dx, m->dy);
+        double b = timestep_blocked_vector(n, G, SIGMA, m->type, m->H, m->U, m->V, m->dx, m->dy);
+        m->U[i] = u;
+        if (fabs(a - want) > 1e-14 || fabs(b - want) > 1e-14) {
+            fprintf(stderr, "FAIL: minimum in cell %d: %.17g and %.17g, expected %.17g\n", i, a, b, want);
+            bad = 1;
+        }
+    }
+    return bad;
+}
+
 static int run(const mesh *m)
 {
     int bad = 0;
@@ -106,6 +127,8 @@ static int run(const mesh *m)
     v = run_mass(mass_sum_vector, m, &tv);
     bad |= check("mass sum", v, mass, 1e-12 * mass, ts, tv);
 
+    bad |= every_cell(m);
+
     /* A NaN depth in a real cell is skipped by every version, like dt < mindt in scalar code. */
     if (m->n > 0) {
         m->H[0] = NAN;
@@ -130,12 +153,18 @@ int main(int argc, char **argv)
             return 2;
         }
     }
+    int cpu_ok = 1;
 #if defined(__x86_64__) && defined(__AVX2__)
-    if (!__builtin_cpu_supports("avx2") || !__builtin_cpu_supports("fma")) {
-        fprintf(stderr, "this build needs AVX2 and FMA; rebuild with another ISA\n");
+    cpu_ok = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+#endif
+#if defined(__x86_64__) && defined(__AVX512F__)
+    cpu_ok = cpu_ok && __builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512vl") &&
+             __builtin_cpu_supports("avx512bw") && __builtin_cpu_supports("avx512dq");
+#endif
+    if (!cpu_ok) {
+        fprintf(stderr, "this CPU lacks the instructions of this build; rebuild with another ISA\n");
         return 4;
     }
-#endif
     size_t len = n > 0 ? (size_t)n : 1;
     mesh m = {(int)n,
               malloc(len * sizeof(int)),

@@ -4,7 +4,10 @@
 
 #include <stddef.h>
 
-#if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)
+/* -ffinite-math-only would delete the isfinite() fallback. clang and gcc 11
+ * define no macro for -funsafe-math-optimizations; a pragma in simd_sum.c covers those. */
+#if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__) ||                                     \
+    (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)
 #error "compensated sums need strict floating point: build without -ffast-math and -Ofast"
 #endif
 
@@ -22,7 +25,9 @@ typedef struct {
     int supported;
 } sum_version;
 
-/* All versions, best first. *count receives the length. */
-const sum_version *sum_versions(size_t *count);
+/* Fills v with all versions, best first, and returns how many there are. Use the first one with
+ * "supported" set. Safe to call from several threads. */
+enum { MAX_SUM_VERSIONS = 4 };
+size_t sum_versions(sum_version v[MAX_SUM_VERSIONS]);
 
 #endif
