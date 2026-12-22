@@ -2,12 +2,13 @@
 # all compared exactly with the serial result. Timings are printed, not asserted.
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -ec
-# GNU make predefines CC=cc, so "?=" would never apply; override with make CC=clang.
+# GNU make predefines CC=cc, so "?=" would never apply; for clang: make clean, then make CC=clang.
 CC = gcc
+CLANG := $(shell $(CC) --version | grep -i clang)
 CFLAGS ?= -O2 -g -Wall -Wextra -Wpedantic -Wconversion -Werror -std=c17
 SAN = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
 # gcc 16 at -O1 warns about its own temporaries for the inscan reduction; ASan still checks.
-SAN += -Wno-maybe-uninitialized
+SAN += $(if $(CLANG),,-Wno-maybe-uninitialized)
 # _POSIX_C_SOURCE for clock_gettime under -std=c17.
 DEFS = -D_POSIX_C_SOURCE=200809L
 BUILD ?= build
@@ -40,9 +41,10 @@ expect_fail = rc=0; $(3) >/dev/null 2>$(B)/expect.err || rc=$$?; \
 
 test: all
 	OMP_NUM_THREADS=1 $(B)/scan >/dev/null
-	OMP_NUM_THREADS=4 $(B)/scan
+	OMP_DYNAMIC=false OMP_NUM_THREADS=4 $(B)/scan | tee $(B)/scan4.txt
+	grep -qx 'n 16777216, 4 threads' $(B)/scan4.txt
 	# Fewer elements than threads, and sizes that do not divide evenly.
-	for n in 1 2 3 6 7 8 1000 1001; do OMP_NUM_THREADS=7 $(B)/scan-san $$n >/dev/null; done
+	for n in 1 2 3 6 7 8 1000 1001; do OMP_NUM_THREADS=7 $(B)/scan-san $$n >/dev/null || exit 1; done
 	$(call expect_fail,1,'^FAIL: two pass differs from the serial result$$',$(B)/scan-broken 100)
 	for a in "0" "-1" "5x" "268435457" "5 5"; do $(call expect_fail,2,'^usage: ',$(B)/scan $$a); done
 	for k in 1 2 3 4; do export SCAN_FAIL_ALLOC=$$k; \

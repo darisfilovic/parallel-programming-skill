@@ -176,10 +176,15 @@ int main(int argc, char *argv[])
         y[i] = ref[i] = -1; /* first touch, so page faults are not timed */
     }
 
+    int threads = 0;
+#pragma omp parallel default(none) shared(threads)
+#pragma omp single
+    threads = omp_get_num_threads(); /* the real team, not omp_get_max_threads() */
+
     double t = now();
     scan_serial(x, ref, n);
     t = now() - t;
-    printf("n %zu, %d threads\n", n, omp_get_max_threads());
+    printf("n %zu, %d threads\n", n, threads);
     if ((rc = check("serial", t, ref, ref, n)) != 0)
         goto out;
     t = now();
