@@ -21,8 +21,8 @@ void update(int n, double *restrict q, const double *restrict u, const double *r
 ```
 
 It runs everywhere, but it is much slower than the old `-march=native` build on both kinds of
-nodes, and `perf` never shows a vector or FMA instruction. Why, and what should we change so that
-one binary is fast on both?
+nodes: `perf` never shows a packed instruction, and on the AVX2 nodes no FMA either. Why, and what
+should we change so that one binary is fast on both?
 
 One more thing: the AVX-512 nodes are Sapphire Rapids. There, the old `-march=native` build used
 only `ymm` registers in its loops, while a test loop with `target_clones("default", "avx512f")`
