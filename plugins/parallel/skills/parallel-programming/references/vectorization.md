@@ -79,11 +79,14 @@ width. Decide by the direction of the dependence:
 | `a[i] = f(a[i - 4])` | read after write, distance 4 | `safelen(4)` |
 | `a[i] = f(a[i - lag])` | distance known at run time | blocks of `lag` iterations, `simd` inside |
 | `a[i] = f(a[i + 1])` | write after read | legal as it is, no second array needed |
-| `h[bin[i]] += w` | two lanes, same bin | one histogram per lane, or `ordered simd` around the update |
+| `h[bin[i]] += w` | two lanes, same bin | one histogram per lane, or compute the bins with `simd` and update in a scalar loop |
 | scratch variable set outside | false dependence | declare it inside the loop, or `private` |
 
 - A wrong pragma can stay hidden for years. gcc 11 and 13 keep the histogram scalar and correct;
   gcc 16 and clang 21 vectorize it and lose counts. Test the vector build against a scalar one.
+- Avoid `#pragma omp ordered simd`. It is correct OpenMP, but clang 14 and 16 to 20 ignored it in
+  our tests and lost counts without a warning. clang 21 is right, because it no longer vectorizes
+  such a loop ([LLVM issue 95611](https://github.com/llvm/llvm-project/issues/95611)).
 - `simdlen(n)` is only a preference; `safelen(n)` is the correctness limit.
 - `aligned(p : 64)` is a promise too: a wrong one crashes. Without a number the value is
   implementation defined, not 64. Unaligned loads of aligned data cost nothing on current CPUs,
