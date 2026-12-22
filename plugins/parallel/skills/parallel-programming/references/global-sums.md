@@ -103,7 +103,10 @@ from `6e-17` to `1e-10`.
   splits blocks or the mesh is renumbered.
 - Any decomposition: ReproBLAS (binned sums with MPI operations) or an exact accumulator
   (fixed-point or "superaccumulator", for example ExBLAS). For a bounded range, scaled 64-bit or
-  128-bit integers are the simplest exact accumulator: check the range for overflow.
+  128-bit integers are the simplest exact accumulator. Get the largest magnitude with `MPI_MAX`,
+  choose a power-of-two scale that leaves `log2(n) + 1` spare bits, and reject NaN and infinity
+  first (converting them to an integer is undefined). Terms too small for the scale are truncated,
+  the same way for every rank count.
 
 Tested example: `examples/global-sum/` (all methods above, OpenMP and MPI, bits compared across
 thread and rank counts).
