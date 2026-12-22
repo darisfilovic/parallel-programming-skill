@@ -9,7 +9,7 @@
 #include <stdio.h>
 #include <string.h>
 
-enum { N = 1003, BINS = 5, LANES = 8 };
+enum { N = 1003, BINS = 5, LANES = 8, BLOCK = 256 };
 
 /* Two lanes can hit the same bin; with a bare "omp simd" on h[bin[i]] += 1.0 one update is lost.
  * gcc 16 and clang 21 then return wrong counts. gcc 11 and 13 leave the loop scalar, so the bug
@@ -30,16 +30,20 @@ __attribute__((noinline)) static void histogram(int n, const int *restrict bin, 
             h[b] += part[b][k];
 }
 
-/* The same histogram when the bin is expensive to compute: vectorize the computation and keep
- * only the update in order. */
-__attribute__((noinline)) static void histogram_ordered(int n, const double *restrict x,
-                                                        double *restrict h)
+/* The same histogram when the bin is expensive to compute: vectorize the computation, then update
+ * in a plain scalar loop. "omp ordered simd" around the update says the same in one loop, but
+ * clang before 21 ignores it and loses counts (LLVM issue 95611). x must be in [0, 1). */
+__attribute__((noinline)) static void histogram_split(int n, const double *restrict x,
+                                                      double *restrict h)
 {
+    int bin[BLOCK];
+    for (int start = 0; start < n; start += BLOCK) {
+        int len = n - start < BLOCK ? n - start : BLOCK;
 #pragma omp simd
-    for (int i = 0; i < n; i++) {
-        int b = (int)(x[i] * x[i] * (double)BINS);
-#pragma omp ordered simd
-        h[b] += 1.0;
+        for (int k = 0; k < len; k++)
+            bin[k] = (int)(x[start + k] * x[start + k] * (double)BINS);
+        for (int k = 0; k < len; k++)
+            h[bin[k]] += 1.0;
     }
 }
 
@@ -128,8 +132,8 @@ int main(int argc, char **argv)
     }
     histogram(N, bin, h);
     ok &= same("histogram", h, hs, BINS);
-    histogram_ordered(N, x, h2);
-    ok &= same("ordered histogram", h2, hs2, BINS);
+    histogram_split(N, x, h2);
+    ok &= same("split histogram", h2, hs2, BINS);
 
     memcpy(a, b, sizeof a);
     memcpy(ref, b, sizeof ref);
