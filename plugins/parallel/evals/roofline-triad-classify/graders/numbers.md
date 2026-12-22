@@ -15,6 +15,8 @@ PASS only if the answer does all of the following:
   about 0.0625 if it counts the write-allocate read of `a`, 32 bytes);
 - bounds the attainable rate by intensity x bandwidth, using the measured 240 GB/s: about
   20 GFLOP/s, under 1 percent of peak. The 240 GB/s is a STREAM-style figure that counts 24
-  bytes per iteration, so it pairs with the 0.083 intensity. FAIL an answer that multiplies the
-  write-allocate intensity (0.0625) by 240 GB/s to get 15 GFLOP/s: that counts write-allocate
-  twice. (0.0625 x 320 GB/s of real traffic, also 20 GFLOP/s, is fine.)
+  bytes per iteration, so it pairs with the 0.083 intensity. FAIL an answer whose only bound is
+  15 GFLOP/s, from the write-allocate intensity (0.0625) times 240 GB/s: that counts
+  write-allocate twice. (0.0625 x 320 GB/s of real traffic, also 20 GFLOP/s, is fine. So is
+  giving 15 GFLOP/s for ordinary stores next to 20 GFLOP/s without write-allocate, if the answer
+  says that this assumes the 240 GB/s run avoided write-allocates.)

@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and high-performance programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code, when estimating speedup, peak FLOP rate, memory bandwidth, arithmetic intensity, memory per rank or energy, when building roofline models or measuring bandwidth (STREAM, triad), when designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses, slow strided loops) or estimating their memory traffic or message time, when profiling C, C++ or Fortran programs for hot spots, call graphs, hardware counters, clock frequency or peak memory use (perf, Callgrind, likwid, Advisor, ru_maxrss), including their perf, Callgrind or likwid-perfctr reports, when reporting performance, when finding memory errors (out-of-bounds, uninitialized, leaks, buffer overflows) in C, C++ or Fortran with Valgrind or sanitizers, when checking OpenMP or threaded code for races, or writing Makefile or CMake/CTest builds and tests for them.
+description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, timing, testing or debugging such code; estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth (STREAM, triad); designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses, slow strided loops) or estimating their memory traffic or message time; writing global sums and reductions (Kahan, results that change with thread or rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters, clock rate, ru_maxrss) or reading perf, Callgrind, likwid or Advisor reports; reporting performance; finding memory errors (out-of-bounds, uninitialized, leaks, buffer overflows) in C, C++ or Fortran with Valgrind or sanitizers, or races in threaded code; or writing Makefile or CMake/CTest builds and tests for them.
 ---
 
 # Parallel programming
@@ -33,6 +33,14 @@ from a model or a measurement, never from intuition.
 - Test parallel numerical output with a tolerance, never by exact text comparison:
   floating-point addition is not associative. Judge whether a difference is plausible rounding
   for the precision before accepting it.
+- Compensated sums (Kahan, two-sum) make a sum accurate, not bitwise reproducible. For identical
+  bits at any thread or rank count, sum fixed-size blocks and combine them in block order, or use
+  a binned or exact accumulator. Carry the corrections through the reduction: a compensated local
+  loop followed by a plain `MPI_SUM` or `reduction(+)` loses them.
+- Order-preserving parallel output (filter, bucket lists) is count, exclusive scan, write, with
+  the same iteration split in both passes. Never a `critical` or atomic counter.
+- Judge algorithms by cache lines, branches and memory at the real size, not only by O(). Size a
+  spatial hash before writing it: a full fine grid grows 4x (2D) or 8x (3D) per AMR level.
 - Accumulate large integer sums in 64-bit types and pass the matching MPI datatype
   (`MPI_INT64_T` for `int64_t`). Split work so every item is covered once for any rank count.
 - SMT threads share FP units: count physical cores for peak FLOP rate.
@@ -60,7 +68,8 @@ from a model or a measurement, never from intuition.
 - Run Valgrind on a `-g -O0` build with `--track-origins=yes` and `--error-exitcode=<n>`, and
   after the MPI launcher: `mpirun -n 4 valgrind ./app`. Keep sanitizer builds separate, and set
   `UBSAN_OPTIONS=halt_on_error=1` so undefined behavior fails the run.
-- Never enable `-ffast-math` or `-Ofast` silently; never in a build whose results are tested.
+- Never enable `-ffast-math` or `-Ofast` silently; never in a build whose results are tested. They
+  delete the correction in compensated sums without a warning.
 - CMake: `cmake_minimum_required(VERSION 3.20...4.0)` or newer (CMake 4 rejects minimums below
   3.5) and imported targets (`MPI::MPI_C`, `OpenMP::OpenMP_C`).
 - Check every allocation, free it, and size string buffers `strlen(s) + 1`.
@@ -80,6 +89,9 @@ The material follows Robey and Zamora, *Parallel and High Performance Computing*
 - C++23 `std::mdspan` exists (the book calls it a proposal). Its `malloc2D` overflows `int`
   and skips the NULL check. Cache lines are not always 64 bytes (Apple M reports 128). Its
   network example is 1000x off (8 KB at 1 GB/s is 8 us, not 8 ms).
+- The chapter 5 code has heap overflows (`malloc(levmx+1)` for ints, a hash sort table one bucket
+  short) and a pairwise sum that is wrong unless `n` is a power of two. For GPU scans and sorts
+  use Thrust or CUB (CCCL), not CUDPP.
 - Open MPI 5 removed the C++ bindings (`-lmpi_cxx` in old ERT configs fails); Intel Advisor's
   CLI is `advisor`; Parallel Studio became oneAPI; Intel Power Gadget is discontinued (use
   PCM); hwloc dropped netloc in 2.10; `lstopo` needs no source-built cairo.
@@ -93,6 +105,8 @@ Read only the file the task needs.
 | `references/performance-models.md` | Amdahl, Gustafson, strong and weak scaling, theoretical peak, memory per rank, energy, fair speedup claims, byte-counting models, compressed sparse layouts, ECM, network messages |
 | `references/performance-limits.md` | memory bandwidth, STREAM, arithmetic intensity, roofline, machine balance |
 | `references/data-layout.md` | multidimensional arrays, C/Fortran interop, AoS, SoA, AoSoA, cache lines, three Cs, padding, streaming stores, gathers |
+| `references/global-sums.md` | accurate and bitwise reproducible sums, Kahan and two-sum, threads, MPI, GPUs |
+| `references/parallel-algorithms.md` | complexity versus real cost, table lookup, spatial hashing, AMR neighbors, hash sort, prefix sums and filters |
 | `references/measuring-performance.md` | timers, warm-up and repeats, timing MPI programs |
 | `references/profiling.md` | choosing a profiler, Callgrind, perf, likwid, Advisor, clock frequency, peak memory |
 | `references/development-workflow.md` | project plan, tolerance tests, CMake and CTest for MPI, choosing a parallel model |
@@ -117,3 +131,7 @@ all). Copy and adapt them instead of writing from scratch:
 - `examples/malloc2d/`: contiguous 2D and triangular allocation, pointer-to-VLA, Fortran view.
 - `examples/layout-aos-soa/`: AoS, SoA and AoSoA timing with the bytes-moved model.
 - `examples/cache-conflict/`: conflict misses from a power-of-two stride, padding, loop order.
+- `examples/global-sum/`: seven sums compared; identical bits for any thread or rank count, dd
+  reduction with a user-defined `MPI_Op`.
+- `examples/spatial-hash/`: AMR neighbors with a perfect and a compact hash, hash sort.
+- `examples/prefix-scan/`: OpenMP `scan`, two-pass scan, order-preserving filter.

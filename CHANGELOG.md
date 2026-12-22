@@ -42,9 +42,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   allocation with a Fortran view of the same block, AoS versus SoA versus AoSoA timing, and
   cache conflict misses. Five eval cases and a negative case for JavaScript data layout.
 - CI installs gfortran for the Fortran interop example.
+- Chapter 5 material (parallel algorithms and patterns): references on global sums (accuracy
+  versus bitwise reproducibility, threads, MPI, GPUs) and on parallel algorithms (complexity
+  versus real cost, spatial hashing, prefix sums), with the mistakes in the book's code. Three
+  tested examples: global sums with OpenMP and MPI, spatial hashing for AMR neighbors and
+  sorting, and prefix sums with an order-preserving filter. Five eval cases and a negative
+  case for summing floats in Python.
 
 ### Fixed
 
+- The roofline and scaling-law graders accept correct answers they used to fail: a justified
+  side scenario, and any real overhead as the reason why measured speedups are lower.
 - The commit-message scan accepts GitHub's mention escape (`@` followed by a zero-width
   space) in Dependabot and merge messages, which made CI fail on main after a Dependabot
   merge. Every other hidden character is still rejected.

@@ -39,7 +39,8 @@ Use this cycle for every parallelization project, small steps at a time.
   it is normal.
 - To tell rounding from a bug: compare several rank counts (differences should stay tiny and
   not grow with the count), switch to a more accurate sum (Kahan or pairwise summation, or a
-  fixed reduction order) and see whether the spread shrinks, and run with sanitizers.
+  fixed reduction order, see `global-sums.md`) and see whether the spread shrinks, and run with
+  sanitizers.
 - Never use `-ffast-math` or `-Ofast` in a build whose results you test: it lets the compiler
   reorder and drop IEEE semantics, NaN and Inf checks.
 
