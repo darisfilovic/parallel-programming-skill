@@ -4,8 +4,9 @@
 # really does lose the correction. Timings are printed, not asserted.
 SHELL := /bin/bash
 .SHELLFLAGS := -o pipefail -ec
-# GNU make predefines CC=cc, so "?=" would never apply; override with make CC=clang.
+# GNU make predefines CC=cc, so "?=" would never apply; for clang: make clean, then make CC=clang.
 CC = gcc
+CLANG := $(shell $(CC) --version | grep -i clang)
 MPICC ?= mpicc
 MPIEXEC ?= mpiexec
 MPIEXEC_PREFLAGS ?=
@@ -16,6 +17,7 @@ SAN = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-
 DEFS = -D_POSIX_C_SOURCE=200809L
 BUILD ?= build
 B = $(abspath $(BUILD))
+comma := ,
 RUN = $(MPIEXEC) -n $(1) $(MPIEXEC_PREFLAGS) $(B)/global_sum_mpi
 
 .PHONY: all test clean
@@ -40,7 +42,8 @@ $(BUILD)/global_sum-faults: global_sum.c sums.h
 
 $(BUILD)/global_sum-fast: global_sum.c sums.h
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(DEFS) -ffast-math -DSUMS_ALLOW_FAST_MATH -fopenmp $< -o $@ -lm
+	$(CC) $(CFLAGS) $(DEFS) -ffast-math -DSUMS_ALLOW_FAST_MATH \
+	  $(if $(CLANG),-Wno-nan-infinity-disabled) -fopenmp $< -o $@ -lm
 
 # expect_fail CODE MESSAGE CMD: CMD exits CODE and prints MESSAGE (a grep -E pattern) on stderr.
 expect_fail = rc=0; $(3) >/dev/null 2>$(B)/expect.err || rc=$$?; \
@@ -52,19 +55,29 @@ same_bits = test "$$(grep -hoE '^$(1) .*bits .*' $(2) | wc -l)" -eq $(words $(2)
 	test "$$(grep -hE '^$(1) .*bits ' $(2) | sed 's/.*bits //' | sort -u | wc -l)" -eq 1 || \
 	{ grep -H '^$(1) ' $(2) >&2; echo "$(1): bits differ" >&2; exit 1; }
 
+# number_of_bits LABEL FILES: how many different values the LABEL lines have.
+number_of_bits = $$(grep -hE '^$(1) .*bits ' $(2) | sed 's/.*bits //' | sort -u | wc -l)
+
 THREADS = 1 2 3 7
 RANKS = 1 2 3 4
 test: all
-	for t in $(THREADS); do OMP_NUM_THREADS=$$t $(B)/global_sum 4194305 > $(B)/omp$$t.txt; done
+	for t in $(THREADS); do OMP_NUM_THREADS=$$t $(B)/global_sum 4194305 > $(B)/omp$$t.txt || exit 1; \
+	  grep -qx "threads $$t" $(B)/omp$$t.txt || { echo "not $$t threads" >&2; exit 1; }; done
 	cat $(B)/omp1.txt
 	$(call same_bits,omp blocks,$(THREADS:%=$(B)/omp%.txt))
+	$(call same_bits,cancelling$(comma) omp blocks,$(THREADS:%=$(B)/omp%.txt))
+	# The hard data must be hard enough: regrouping a dd sum changes its bits.
+	test "$(call number_of_bits,cancelling$(comma) dd (whole|halves),$(B)/omp1.txt)" -eq 2
 	grep -qx '1 + 1e100 + 1 - 1e100: plain 0, Kahan 0, Neumaier 2, two-sum 2' $(B)/omp1.txt
 	for p in $(RANKS); do $(MPIEXEC) -n $$p $(MPIEXEC_PREFLAGS) $(B)/global_sum_mpi 4194305 \
-	  > $(B)/mpi$$p.txt; cat $(B)/mpi$$p.txt; done
+	  > $(B)/mpi$$p.txt || exit 1; cat $(B)/mpi$$p.txt; \
+	  grep -qx "ranks $$p, n 4194305" $(B)/mpi$$p.txt || { echo "not $$p ranks" >&2; exit 1; }; done
 	$(call same_bits,fixed blocks,$(RANKS:%=$(B)/mpi%.txt))
+	$(call same_bits,cancelling$(comma) fixed blocks,$(RANKS:%=$(B)/mpi%.txt))
+	test "$(call number_of_bits,cancelling$(comma) dd reduce,$(B)/mpi1.txt $(B)/mpi2.txt)" -eq 2
 	# Fewer elements than blocks, lanes or ranks.
 	for n in 1 2 7 8 9 127 128 129 4095 4096 4097; do \
-	  OMP_NUM_THREADS=3 $(B)/global_sum-san $$n >/dev/null; done
+	  OMP_NUM_THREADS=3 $(B)/global_sum-san $$n >/dev/null || exit 1; done
 	$(call RUN,3) 2 >/dev/null
 	# Fast-math: the header refuses to compile, and a forced build loses the Kahan correction.
 	$(call expect_fail,1,'compensated sums need strict floating point',$(CC) $(CFLAGS) $(DEFS) -ffast-math -fopenmp -c global_sum.c -o $(B)/rejected.o)

@@ -7,13 +7,16 @@
  *   fixed blocks  one partial sum per block of BLOCK elements, combined serially in block order;
  *                 the blocks do not depend on the threads, so the result is bitwise identical
  *
- * The errors are checked, the times are only printed.
+ * The bits are also printed for data that nearly cancels, where a dd sum over two halves differs
+ * from one over the whole array but the fixed blocks do not. The errors are checked, the times
+ * are only printed.
  *
  * Usage: global_sum [N]  (default 2^24). Exit 0 ok, 1 a check failed, 2 bad arguments,
  * 3 allocation or clock failure. */
 #include "sums.h"
 
 #include <errno.h>
+#include <omp.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -138,6 +141,11 @@ int main(int argc, char *argv[])
     /* Limits: n * 2^-53 for sums of n terms, a few 2^-53 for the others. */
     const double u = 0x1p-53, worst = (double)n * u, tight = 2.0 * u;
     dd exact = leblanc_exact(n);
+    int threads = 0;
+#pragma omp parallel default(none) shared(threads)
+#pragma omp single
+    threads = omp_get_num_threads();
+    printf("threads %d\n", threads);
     printf("n %zu, exact sum %.17g, min of %d runs\n", n, exact.hi, REPS);
     if ((rc = run("plain", sum_plain, x, n, exact, worst)) != 0 ||
         (rc = run("long double", sum_long_double, x, n, exact, worst)) != 0 ||
@@ -164,11 +172,29 @@ int main(int argc, char *argv[])
     const double big[4] = {1.0, 1e100, 1.0, -1e100};
     printf("1 + 1e100 + 1 - 1e100: plain %g, Kahan %g, Neumaier %g, two-sum %g\n",
            sum_plain(big, 4), sum_kahan(big, 4), sum_neumaier(big, 4), sum_dd(big, 4).hi);
-    rc = 0;
-    if (!(fabs(e) <= tight) || sum_neumaier(big, 4) != 2.0) {
+    rc = 1;
+    if (!(fabs(e) <= tight) || sum_neumaier(big, 4) != 2.0 || sum_dd(big, 4).hi != 2.0) {
         fprintf(stderr, "FAIL: compensated sum is wrong\n");
-        rc = 1;
+        goto out;
     }
+    /* Infinities and overflow must come out as in the plain sum, not as NaN. */
+    const double inf[10] = {1.0, INFINITY, 2.0}, over[10] = {1e308, 1e308, 1.0};
+    const double *bad[2] = {inf, over};
+    for (int k = 0; k < 2; k++)
+        for (size_t len = 3; len <= 10; len += 7) /* 10: through the lanes, 3: remainder only */
+            if (!isinf(sum_kahan(bad[k], len)) || !isinf(sum_neumaier(bad[k], len)) ||
+                !isinf(sum_dd(bad[k], len).hi) || !isinf(sum_blocks_omp(bad[k], len, part))) {
+                fprintf(stderr, "FAIL: an infinite sum did not stay infinite\n");
+                goto out;
+            }
+
+    for (size_t i = 0; i < n; i++)
+        x[i] = cancelling(i, n);
+    dd halves = dd_add(sum_dd(x, n / 2), sum_dd(x + n / 2, n - n / 2));
+    printf("cancelling, dd whole   bits %a\n", sum_dd(x, n).hi);
+    printf("cancelling, dd halves  bits %a\n", halves.hi);
+    printf("cancelling, omp blocks bits %a\n", sum_blocks_omp(x, n, part));
+    rc = 0;
 out:
     free(x);
     free(part);

@@ -4,15 +4,24 @@
  *
  * All of them depend on strict IEEE semantics. -ffast-math, -Ofast or -fassociative-math let the
  * compiler simplify (t - s) - y to zero, which turns every compensated sum back into a plain
- * one, so those builds are rejected here. */
+ * one. gcc and clang define __FAST_MATH__ for the first two, and gcc defines __ASSOCIATIVE_MATH__
+ * for the third: those builds stop here. clang defines nothing for -fassociative-math or
+ * -funsafe-math-optimizations, so there a pragma turns reassociation off for this file.
+ *
+ * An infinite or NaN term, or an overflow, makes the correction NaN. The functions then return
+ * the plain sum, so an infinity stays an infinity. */
 #ifndef SUMS_H
 #define SUMS_H
 
 #include <math.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #if (defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)) && !defined(SUMS_ALLOW_FAST_MATH)
 #error "compensated sums need strict floating point: build without -ffast-math and -Ofast"
+#endif
+#if defined(__clang__) && !defined(SUMS_ALLOW_FAST_MATH)
+#pragma clang fp reassociate(off)
 #endif
 
 /* A value hi + lo with |lo| at most about half a unit in the last place of hi. */
@@ -31,6 +40,8 @@ static inline dd two_sum(double a, double b)
 static inline dd dd_add(dd a, dd b)
 {
     dd s = two_sum(a.hi, b.hi);
+    if (!isfinite(s.hi))
+        return (dd){s.hi, 0.0};
     return two_sum(s.hi, s.lo + (a.lo + b.lo));
 }
 
@@ -71,7 +82,7 @@ static inline double sum_kahan(const double *x, size_t n)
         c = (t - s) - y;
         s = t;
     }
-    return s;
+    return isfinite(s) ? s : sum_plain(x, n);
 }
 
 /* Neumaier: also correct when a term is larger than the running sum. */
@@ -83,7 +94,7 @@ static inline double sum_neumaier(const double *x, size_t n)
         c += fabs(s) >= fabs(x[i]) ? (s - t) + x[i] : (x[i] - t) + s;
         s = t;
     }
-    return s + c;
+    return isfinite(s + c) ? s + c : sum_plain(x, n);
 }
 
 /* Two-sum in independent lanes, so the compiler can vectorize it without reordering anything.
@@ -105,7 +116,7 @@ static inline dd sum_dd(const double *x, size_t n)
         r = dd_add(r, two_sum(s[k], c[k]));
     for (; i < n; i++)
         r = dd_add(r, (dd){x[i], 0.0});
-    return r;
+    return isfinite(r.hi) ? r : (dd){sum_plain(x, n), 0.0};
 }
 
 /* Exactly m * v as a dd (m must be exact in double). */
@@ -127,6 +138,23 @@ static inline double leblanc(size_t i, size_t n)
 static inline dd leblanc_exact(size_t n)
 {
     return dd_add(two_prod((double)(n / 2), HIGH), two_prod((double)(n - n / 2), LOW));
+}
+
+/* Data that nearly cancels: random magnitudes over 60 binary orders, and the same values again,
+ * negated and scaled by 1 + 2^-48. So few digits survive that even a dd sum depends on the
+ * grouping, which is what a test of bitwise reproducibility needs: on easy data every accurate
+ * method rounds to the same double. */
+static inline double cancelling(size_t i, size_t n)
+{
+    size_t k = i < n / 2 ? i : n - 1 - i;
+    if (k == n / 2)
+        return 0.0; /* odd n: the middle element has no partner and would hide the rest */
+    uint64_t z = ((uint64_t)k + 1) * 0x9E3779B97F4A7C15u; /* splitmix64, seeded by the index */
+    z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9u;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBu;
+    z ^= z >> 31;
+    double v = ldexp((double)(z >> 11), -(int)((z & 0x7ff) % 60));
+    return i < n / 2 ? v : -v * (1.0 + 0x1p-48);
 }
 
 /* (s - exact) / exact without losing the difference to rounding. */
