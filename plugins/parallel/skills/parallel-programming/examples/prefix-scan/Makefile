@@ -6,9 +6,10 @@ SHELL := /bin/bash
 CC = gcc
 CLANG := $(shell $(CC) --version | grep -i clang)
 CFLAGS ?= -O2 -g -Wall -Wextra -Wpedantic -Wconversion -Werror -std=c17
+# gcc warns about its own temporaries for the inscan reduction (13 at -O2, 16 at -O1), so the
+# warning is off here. Every result is compared with the serial one.
+NOWARN = $(if $(CLANG),,-Wno-maybe-uninitialized)
 SAN = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
-# gcc 16 at -O1 warns about its own temporaries for the inscan reduction; ASan still checks.
-SAN += $(if $(CLANG),,-Wno-maybe-uninitialized)
 # _POSIX_C_SOURCE for clock_gettime under -std=c17.
 DEFS = -D_POSIX_C_SOURCE=200809L
 BUILD ?= build
@@ -19,20 +20,20 @@ all: $(addprefix $(BUILD)/,scan scan-san scan-faults scan-broken)
 
 $(BUILD)/scan: scan.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(DEFS) -fopenmp $< -o $@ -lm
+	$(CC) $(CFLAGS) $(NOWARN) $(DEFS) -fopenmp $< -o $@ -lm
 
 # Test-only builds: sanitizers, allocation fault injection, one wrong element.
 $(BUILD)/scan-san: scan.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(SAN) $(DEFS) -fopenmp $< -o $@ -lm
+	$(CC) $(CFLAGS) $(SAN) $(NOWARN) $(DEFS) -fopenmp $< -o $@ -lm
 
 $(BUILD)/scan-faults: scan.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(DEFS) -DSCAN_TESTING -fopenmp $< -o $@ -lm
+	$(CC) $(CFLAGS) $(NOWARN) $(DEFS) -DSCAN_TESTING -fopenmp $< -o $@ -lm
 
 $(BUILD)/scan-broken: scan.c
 	@mkdir -p $(BUILD)
-	$(CC) $(CFLAGS) $(DEFS) -DSCAN_BREAK -fopenmp $< -o $@ -lm
+	$(CC) $(CFLAGS) $(NOWARN) $(DEFS) -DSCAN_BREAK -fopenmp $< -o $@ -lm
 
 # expect_fail CODE MESSAGE CMD: CMD exits CODE and prints MESSAGE (a grep -E pattern) on stderr.
 expect_fail = rc=0; $(3) >/dev/null 2>$(B)/expect.err || rc=$$?; \
