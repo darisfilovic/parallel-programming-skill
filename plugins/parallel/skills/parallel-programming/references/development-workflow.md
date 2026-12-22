@@ -73,4 +73,4 @@ negative test).
 | Data-parallel kernels with high arithmetic intensity | GPU (CUDA, HIP, SYCL, OpenMP offload, Kokkos) |
 | A large existing MPI code on fat nodes | MPI plus OpenMP inside each rank |
 
-Vectorize the serial code first: it multiplies with every other level.
+Vectorize the serial code first (`vectorization.md`): it multiplies with every other level.
