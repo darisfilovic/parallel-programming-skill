@@ -214,27 +214,24 @@ static void compact(const mesh *m, slot *t, int bits, nbr *out)
     }
 }
 
-static int covers(const mesh *m, size_t c, int x, int y)
-{
-    int shift = m->levmax - m->level[c];
-    return x >> shift == m->i[c] && y >> shift == m->j[c];
-}
-
-/* O(N^2) reference that uses no hash. */
+/* O(N^2) reference. It compares cell edges and shares neither the hash nor make_query with the
+ * versions it checks: a shared helper with a bug would give three equal wrong answers. */
 static void brute(const mesh *m, nbr *out)
 {
 #pragma omp parallel for default(none) shared(m, out) schedule(static)
     for (size_t c = 0; c < m->n; c++) {
-        query q = make_query(m, c);
-        out[c] = (nbr){-1, -1, -1, -1};
+        int w = 1 << (m->levmax - m->level[c]), x = m->i[c] * w, y = m->j[c] * w;
+        out[c] = (nbr){(int)c, (int)c, (int)c, (int)c}; /* stays so at a domain edge */
         for (size_t d = 0; d < m->n; d++) {
-            if (covers(m, d, q.xl, q.y0))
+            int dw = 1 << (m->levmax - m->level[d]), dx = m->i[d] * dw, dy = m->j[d] * dw;
+            int spans_y = dy <= y && y < dy + dw, spans_x = dx <= x && x < dx + dw;
+            if (dx + dw == x && spans_y)
                 out[c].left = (int)d;
-            if (covers(m, d, q.xr, q.y0))
+            if (dx == x + w && spans_y)
                 out[c].right = (int)d;
-            if (covers(m, d, q.x0, q.yb))
+            if (dy + dw == y && spans_x)
                 out[c].bottom = (int)d;
-            if (covers(m, d, q.x0, q.yt))
+            if (dy == y + w && spans_x)
                 out[c].top = (int)d;
         }
     }

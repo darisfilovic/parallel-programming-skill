@@ -1,10 +1,12 @@
 /* Sorting with a spatial perfect hash, compared with qsort.
  *
  * Works only when the keys are known to be at least MIN_DIFF apart: then bucket
- * (x - min) / MIN_DIFF holds at most one key, and one sweep over the buckets reads the keys in
- * order. Linear in keys plus buckets, no comparisons. Three details matter:
- *   - the table needs (max - min) / MIN_DIFF + 1 buckets; without the + 1 (as printed in the
- *     book) the largest key is written past the end;
+ * (x - min) / width holds at most one key, and one sweep over the buckets reads the keys in
+ * order. Linear in keys plus buckets, no comparisons. Four details matter:
+ *   - the table needs (max - min) / width + 1 buckets; without the + 1 (as printed in the book)
+ *     the largest key is written past the end;
+ *   - the width must be a little below MIN_DIFF: 0.3 / 0.1 is 2.9999999999999996 in double, so
+ *     with width 0.1 the keys 0.2 and 0.3 would share bucket 2;
  *   - a bucket that is already taken means the spacing assumption is false: that must be an
  *     error, otherwise keys silently disappear;
  *   - memory follows the key range, so a few outliers can make the table huge.
@@ -20,6 +22,7 @@
 #include <time.h>
 
 #define MIN_DIFF 2.0
+#define SHRINK 0.999999 /* bucket width / min_diff: covers rounding for up to 2^31 buckets */
 #define MAX_N ((size_t)1 << 26)
 
 static double now(void)
@@ -60,7 +63,7 @@ static int hash_sort(const double *restrict x, size_t n, double min_diff, size_t
         lo = fmin(lo, x[i]);
         hi = fmax(hi, x[i]);
     }
-    double top = (hi - lo) / min_diff;
+    double width = SHRINK * min_diff, top = (hi - lo) / width;
     if (!(top < (double)max_buckets)) /* before the cast: too large a double is undefined */
         return SORT_RANGE;
     size_t buckets = (size_t)top + 1;
@@ -70,7 +73,7 @@ static int hash_sort(const double *restrict x, size_t n, double min_diff, size_t
     memset(hash, -1, buckets * sizeof *hash); /* all bytes 0xff: every entry is -1 */
     int rc = SORT_OK;
     for (size_t i = 0; i < n; i++) {
-        size_t b = (size_t)((x[i] - lo) / min_diff);
+        size_t b = (size_t)((x[i] - lo) / width);
         if (hash[b] >= 0) {
             rc = SORT_COLLISION;
             goto done;
@@ -154,12 +157,29 @@ int main(int argc, char *argv[])
     /* The cases that must be refused: spacing below MIN_DIFF, an outlier, NaN, infinity. */
     const double close[3] = {0.0, 5.0, 4.5}, outlier[2] = {0.0, 1e300};
     const double nan_key[2] = {1.0, NAN}, inf_key[2] = {1.0, INFINITY};
-    double r[3];
-    if (hash_sort(close, 3, MIN_DIFF, 100, r) != SORT_COLLISION ||
+    double r[1000], tenths[1000];
+    st = hash_sort(close, 3, MIN_DIFF, 100, r);
+    if (st == SORT_NOMEM) {
+        fprintf(stderr, "allocation failed for the hash table\n");
+        rc = 3;
+        goto out;
+    }
+    if (st != SORT_COLLISION ||
         hash_sort(outlier, 2, MIN_DIFF, 100, r) != SORT_RANGE ||
         hash_sort(nan_key, 2, MIN_DIFF, 100, r) != SORT_RANGE ||
         hash_sort(inf_key, 2, MIN_DIFF, 100, r) != SORT_RANGE) {
         fprintf(stderr, "FAIL: invalid keys were not refused\n");
+        goto out;
+    }
+    /* A spacing that double cannot represent: valid keys must not be refused. */
+    for (int i = 0; i < 1000; i++)
+        tenths[999 - i] = 0.1 * i;
+    st = hash_sort(tenths, 1000, 0.1, 2000, r);
+    for (int i = 0; st == SORT_OK && i < 1000; i++)
+        if (r[i] != tenths[999 - i])
+            st = SORT_RANGE;
+    if (st != SORT_OK) {
+        fprintf(stderr, "FAIL: keys 0.1 apart were refused or not sorted\n");
         goto out;
     }
     printf("ok: sorted order matches qsort; collisions, outliers, NaN and infinity are refused\n");
