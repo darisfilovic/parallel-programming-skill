@@ -37,19 +37,21 @@ A report that says "vectorized" is not proof. For the time step loop below gcc p
 (checked, all three gcc versions). Look at the instructions:
 
 ```sh
-objdump -d --no-show-raw-insn kernels.o | grep -E 'v(sqrt|div|add|mul|fmadd[0-9]+)p[ds]'
+objdump -d --no-show-raw-insn kernels.o | grep -E '\bv?(sqrt|div|add|mul|fmadd[0-9]+)p[ds]\b'
 ```
 
-- `pd`/`ps` is packed, `sd`/`ss` is scalar. The register alone proves little: scalar code uses
-  `xmm` too, and `ymm`/`zmm` may only hold a mask or a blend.
-- likwid: `FP_ARITH_INST_RETIRED_256B_PACKED_DOUBLE` near 0 means scalar work.
+- These are x86 names (without `v` in SSE code). `pd`/`ps` is packed, `sd`/`ss` is scalar. The
+  register alone proves little: scalar code uses `xmm` too, and `ymm`/`zmm` may only hold a mask
+  or a blend.
+- likwid: compare `FP_ARITH_INST_RETIRED_SCALAR_DOUBLE` with the 128B, 256B and 512B packed counts
+  together. One of them at 0 only means that another width was used.
 - `make report` in `examples/simd-loops/` prints the report next to the instruction count.
 
 ## Why a loop stays scalar
 
 | Cause | Fix |
 | --- | --- |
-| gcc `-O2` and unknown trip count | see below |
+| gcc `-O2`, trip count unknown | see below |
 | pointers may alias | `restrict`, or `omp simd`; otherwise a run-time check and two versions |
 | floating-point `+` reduction | `omp simd reduction(+ : s)`; `-O3` alone keeps the order |
 | `sqrt`, `/` under an `if` | `-fno-math-errno -fno-trapping-math` (gcc needs both) |
@@ -58,11 +60,12 @@ objdump -d --no-show-raw-insn kernels.o | grep -E 'v(sqrt|div|add|mul|fmadd[0-9]
 | real dependence | `safelen`, blocks, or another algorithm |
 | strides, AoS, indirect index | change the layout; gathers rarely pay |
 
-**gcc `-O2`:** since version 12 it vectorizes, but with the `very-cheap` cost model: no run-time
-checks and, in gcc 13, no scalar remainder. `for (i = 0; i < n; i++) a[i] = b[i] + 1;` with
-`restrict` pointers stays scalar in gcc 13 and 16. Use `-O3`, `-O2 -fvect-cost-model=dynamic`, or
-`omp simd` with `-fopenmp-simd` on the loops that matter (checked; gcc 11 also needs
-`-ftree-vectorize`). clang vectorizes it at `-O2`.
+**gcc `-O2`:** since version 12 it vectorizes, but with the `very-cheap` cost model, which allows no
+run-time checks. `for (i = 0; i < n; i++) a[i] = b[i] + 1;` with `restrict` pointers stays scalar in
+gcc 13 for every type. gcc 16 vectorizes it for `int` and `float`, and for `double` only with AVX2,
+not with the default SSE2. Use `-O3`, `-O2 -fvect-cost-model=dynamic`, or `omp simd` with
+`-fopenmp-simd` on the loops that matter (checked; gcc 11 also needs `-ftree-vectorize`). clang
+vectorizes the loop at `-O2`.
 
 ## omp simd is a promise
 
@@ -85,8 +88,8 @@ width. Decide by the direction of the dependence:
 - `aligned(p : 64)` is a promise too: a wrong one crashes. Without a number the value is
   implementation defined, not 64. Unaligned loads of aligned data cost nothing on current CPUs,
   so leave the clause out unless a measurement says otherwise.
-- The pragma does nothing without `-fopenmp-simd` or `-fopenmp`. `-Wall` then warns
-  (`-Wunknown-pragmas`).
+- The pragma does nothing without `-fopenmp-simd` or `-fopenmp`. gcc `-Wall` then warns; clang is
+  silent unless `-Wsource-uses-openmp` is on.
 - `omp parallel for simd` gives threads and vectors.
 
 Tested example: `examples/simd-dependence/`.
@@ -181,6 +184,10 @@ Intel servers.
   place, larger than the scalar functions.
 
 ## Intrinsics and vector types
+
+Compensated sums need a build that rejects fast-math flags. In clang put
+`#pragma clang fp reassociate(off)` before `#include <immintrin.h>`: after it, the pragma does not
+cover the intrinsics, and `-funsafe-math-optimizations` deletes the correction (checked).
 
 Check each of these in every review:
 

@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, vectorizing (omp simd, intrinsics, vectorization reports), timing, testing or debugging such code; estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth; designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses, slow strided loops) or estimating their memory traffic or message time; writing global sums and reductions (Kahan, results that change with thread or rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters) or reading perf, Callgrind, likwid or Advisor reports; finding memory errors (out-of-bounds, uninitialized, leaks, buffer overflows) in C, C++ or Fortran with Valgrind or sanitizers, or races in threaded code; or writing Makefile or CMake/CTest builds and tests for them.
+description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, vectorizing (omp simd, intrinsics), timing, testing or debugging such code; estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth (STREAM); designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses, slow strided loops) or estimating their memory traffic or message time; writing global sums and reductions (Kahan, results that change with thread or rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters, ru_maxrss) or reading perf, Callgrind, likwid or Advisor reports; reporting performance; finding memory errors (out-of-bounds, leaks, buffer overflows) in C, C++ or Fortran with Valgrind or sanitizers, or races in threaded code; or writing Makefile or CMake/CTest builds and tests for them.
 ---
 
 # Parallel programming
@@ -46,8 +46,8 @@ from a model or a measurement, never from intuition.
 - `#pragma omp simd` is an unchecked promise. Find the dependence first: `reduction` for sums,
   `safelen(d)` for a read of `a[i - d]`, private lanes for histograms.
 - Prove vectorization in the machine code (`objdump -d`, packed `pd`/`ps` instructions) or with
-  counters. gcc reports "loop vectorized" for loops whose `sqrt` and divisions stay scalar; under an
-  `if` they need both `-fno-math-errno` and `-fno-trapping-math`.
+  counters. gcc reports "loop vectorized" for loops whose `sqrt` and divisions stay scalar: under an
+  `if`, gcc needs both `-fno-math-errno` and `-fno-trapping-math`.
 - SIMD intrinsics: handle the remainder, use unaligned loads, no static buffers. Never ship
   `-march=native`; use `target_clones` with `arch=x86-64-v3` (the target `avx2` lacks FMA).
 - SMT threads share FP units: count physical cores for peak FLOP rate.
@@ -99,9 +99,9 @@ The material follows Robey and Zamora, *Parallel and High Performance Computing*
 - The chapter 5 code has heap overflows (`malloc(levmx+1)` for ints, a hash sort table one bucket
   short) and a pairwise sum that is wrong unless `n` is a power of two. For GPU scans and sorts
   use Thrust or CUB (CCCL), not CUDPP.
-- gcc vectorizes at `-O2` since version 12, but skips loops with an unknown trip count. Intel `icc`
-  and its `#pragma simd` are gone (`icx`, `omp simd`). `#pragma omp collapse(2)` alone is not a
-  directive, and `aligned` without a number does not mean 64 bytes.
+- gcc vectorizes at `-O2` since version 12, but gcc 13 skips loops with an unknown trip count.
+  Intel `icc` and its `#pragma simd` are gone (`icx`, `omp simd`). `#pragma omp collapse(2)` alone
+  is not a directive, and `aligned` without a number does not mean 64 bytes.
 - Open MPI 5 removed the C++ bindings (`-lmpi_cxx` in old ERT configs fails); Intel Advisor's
   CLI is `advisor`; Parallel Studio became oneAPI; Intel Power Gadget is discontinued (use
   PCM); hwloc dropped netloc in 2.10; `lstopo` needs no source-built cairo.
@@ -148,4 +148,5 @@ all). Copy and adapt them instead of writing from scratch:
 - `examples/prefix-scan/`: OpenMP `scan`, two-pass scan, order-preserving filter.
 - `examples/simd-loops/`: conditional minimum and sum, checked for packed instructions.
 - `examples/simd-dependence/`: `reduction`, `safelen`, histograms and a pragma that breaks results.
-- `examples/simd-kahan/`: AVX2, AVX-512 and portable compensated sums chosen at run time.
+- `examples/simd-kahan/`: AVX2, AVX-512 and portable compensated sums chosen at run time (the
+  AVX-512 version was compiled but not run).

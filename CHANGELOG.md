@@ -52,11 +52,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   vectorized, why loops stay scalar, `omp simd` clauses, flags, 512-bit defaults, one binary for
   several CPUs and intrinsics, with the points where the book is outdated or wrong. Three tested
   examples: loops with conditions, loop dependences, and compensated sums with AVX2, AVX-512 and
-  vector extensions chosen at run time. Five eval cases and a negative case for NumPy.
+  vector extensions chosen at run time (AVX-512 compiled, not run). The SIMD examples are also
+  tested with clang when it is installed. Five eval cases and a negative case for NumPy.
 
 ### Fixed
 
-- The GPU speedup reporting grader accepts answers that name the hardware without its release year.
+- The GPU speedup reporting grader accepts answers that name the hardware without its release year,
+  and the compiler flags without the compiler name.
+- The compensated sum examples reject `-ffinite-math-only`, which deletes their infinity check.
 - The roofline and scaling-law graders accept correct answers they used to fail: a justified
   side scenario, and any real overhead as the reason why measured speedups are lower.
 - The commit-message scan accepts GitHub's mention escape (`@` followed by a zero-width

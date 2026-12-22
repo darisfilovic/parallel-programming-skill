@@ -68,9 +68,10 @@ compiles, runs at full speed, and returns the plain sum. Checked with gcc: the K
 from `6e-17` to `1e-10`.
 
 - Build the file with `-O3`. To make mistakes visible, stop the build:
-  `#if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)` then `#error`. clang defines
-  neither macro for `-funsafe-math-optimizations` or `-fassociative-math`, so add
-  `#pragma clang fp reassociate(off)` there (checked with clang 21).
+  `#if defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)` then `#error`. clang and gcc 11
+  define neither macro for `-funsafe-math-optimizations` or `-fassociative-math`. In clang add
+  `#pragma clang fp reassociate(off)`, before `#include <immintrin.h>` if intrinsics are used
+  (checked with clang 21). Reject a nonzero `__FINITE_MATH_ONLY__` too if you call `isfinite`.
 - Intel `icx` and `icpx` default to `-fp-model=fast`; add `-fp-model=precise` (untested here).
 - If other files need fast math, compile the summation file separately.
 - An infinite term or an overflow makes the correction NaN. Fall back to the plain sum when the
