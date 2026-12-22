@@ -1,0 +1,52 @@
+# Prefix sums with OpenMP: the scan directive, a two-pass version and an order-preserving filter,
+# all compared exactly with the serial result. Timings are printed, not asserted.
+SHELL := /bin/bash
+.SHELLFLAGS := -o pipefail -ec
+# GNU make predefines CC=cc, so "?=" would never apply; override with make CC=clang.
+CC = gcc
+CFLAGS ?= -O2 -g -Wall -Wextra -Wpedantic -Wconversion -Werror -std=c17
+SAN = -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-recover=all
+# gcc 16 at -O1 warns about its own temporaries for the inscan reduction; ASan still checks.
+SAN += -Wno-maybe-uninitialized
+# _POSIX_C_SOURCE for clock_gettime under -std=c17.
+DEFS = -D_POSIX_C_SOURCE=200809L
+BUILD ?= build
+B = $(abspath $(BUILD))
+
+.PHONY: all test clean
+all: $(addprefix $(BUILD)/,scan scan-san scan-faults scan-broken)
+
+$(BUILD)/scan: scan.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(DEFS) -fopenmp $< -o $@ -lm
+
+# Test-only builds: sanitizers, allocation fault injection, one wrong element.
+$(BUILD)/scan-san: scan.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(SAN) $(DEFS) -fopenmp $< -o $@ -lm
+
+$(BUILD)/scan-faults: scan.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(DEFS) -DSCAN_TESTING -fopenmp $< -o $@ -lm
+
+$(BUILD)/scan-broken: scan.c
+	@mkdir -p $(BUILD)
+	$(CC) $(CFLAGS) $(DEFS) -DSCAN_BREAK -fopenmp $< -o $@ -lm
+
+# expect_fail CODE MESSAGE CMD: CMD exits CODE and prints MESSAGE (a grep -E pattern) on stderr.
+expect_fail = rc=0; $(3) >/dev/null 2>$(B)/expect.err || rc=$$?; \
+	test $$rc -eq $(1) || { cat $(B)/expect.err; echo "expected exit $(1), got $$rc: $(3)" >&2; exit 1; }; \
+	grep -qE $(2) $(B)/expect.err || { cat $(B)/expect.err; echo "missing $(2): $(3)" >&2; exit 1; }
+
+test: all
+	OMP_NUM_THREADS=1 $(B)/scan >/dev/null
+	OMP_NUM_THREADS=4 $(B)/scan
+	# Fewer elements than threads, and sizes that do not divide evenly.
+	for n in 1 2 3 6 7 8 1000 1001; do OMP_NUM_THREADS=7 $(B)/scan-san $$n >/dev/null; done
+	$(call expect_fail,1,'^FAIL: two pass differs from the serial result$$',$(B)/scan-broken 100)
+	for a in "0" "-1" "5x" "268435457" "5 5"; do $(call expect_fail,2,'^usage: ',$(B)/scan $$a); done
+	for k in 1 2 3 4; do export SCAN_FAIL_ALLOC=$$k; \
+	  $(call expect_fail,3,'^allocation failed for N = 64$$',$(B)/scan-faults 64); done
+
+clean:
+	rm -rf $(BUILD)
