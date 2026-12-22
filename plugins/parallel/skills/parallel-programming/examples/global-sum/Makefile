@@ -92,6 +92,7 @@ test: all
 	$(if $(CLANG),,$(call expect_fail,1,'compensated sums need strict floating point',$(CC) $(CFLAGS) $(DEFS) -funsafe-math-optimizations -fopenmp -c global_sum.c -o $(B)/rejected.o))
 	# Fast-math: the header refuses to compile, and a forced build loses the Kahan correction.
 	$(call expect_fail,1,'compensated sums need strict floating point',$(CC) $(CFLAGS) $(DEFS) -ffast-math -fopenmp -c global_sum.c -o $(B)/rejected.o)
+	$(call expect_fail,1,'compensated sums need strict floating point',$(CC) $(CFLAGS) $(DEFS) -ffinite-math-only -fopenmp -c global_sum.c -o $(B)/rejected.o)
 	$(call expect_fail,1,'^FAIL: Kahan error',$(B)/global_sum-fast 4194304)
 	# Bad arguments exit 2; each failing allocation exits 3.
 	for a in 0 -1 12x 1073741825 99999999999999999999; do \

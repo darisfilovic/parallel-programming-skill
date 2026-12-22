@@ -4,9 +4,10 @@
  *
  * All of them depend on strict IEEE semantics. -ffast-math, -Ofast or -fassociative-math let the
  * compiler simplify (t - s) - y to zero, which turns every compensated sum back into a plain
- * one. gcc and clang define __FAST_MATH__ for the first two, and gcc defines __ASSOCIATIVE_MATH__
- * for the third: those builds stop here. clang defines nothing for -fassociative-math or
- * -funsafe-math-optimizations, so there a pragma turns reassociation off for this file.
+ * one, and -ffinite-math-only deletes the isfinite() checks. Builds with a flag that defines a
+ * macro stop here. clang defines nothing for -fassociative-math or -funsafe-math-optimizations,
+ * so there a pragma turns reassociation off for this file. gcc 11 and older define nothing for
+ * those two either and are not protected.
  *
  * An infinite or NaN term, or an overflow, makes the correction NaN. The functions then return
  * the plain sum, so an infinity stays an infinity. */
@@ -17,7 +18,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#if (defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__)) && !defined(SUMS_ALLOW_FAST_MATH)
+#if (defined(__FAST_MATH__) || defined(__ASSOCIATIVE_MATH__) ||                                    \
+     (defined(__FINITE_MATH_ONLY__) && __FINITE_MATH_ONLY__)) &&                                   \
+    !defined(SUMS_ALLOW_FAST_MATH)
 #error "compensated sums need strict floating point: build without -ffast-math and -Ofast"
 #endif
 #if defined(__clang__) && !defined(SUMS_ALLOW_FAST_MATH)
