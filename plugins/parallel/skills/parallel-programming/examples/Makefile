@@ -1,6 +1,6 @@
 # Builds and tests every example. Run: make -C <this directory> test
 # Open MPI refuses more ranks than cores unless told to oversubscribe; CI runners are small.
-SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot malloc2d layout-aos-soa cache-conflict global-sum spatial-hash prefix-scan simd-loops simd-dependence simd-kahan omp-scope
+SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot malloc2d layout-aos-soa cache-conflict global-sum spatial-hash prefix-scan simd-loops simd-dependence simd-kahan omp-scope omp-stencil
 # Detect the implementation from the same launcher the sub-makes use (MPIEXEC). Open MPI 4
 # prints "mpiexec (OpenRTE) 4.x", Open MPI 5 and later "mpiexec (Open MPI) 5.x".
 export MPIEXEC ?= mpiexec
@@ -9,8 +9,8 @@ ifeq ($(OPENMPI),yes)
 export MPIEXEC_PREFLAGS ?= --oversubscribe
 endif
 
-.PHONY: test clean simd-clang $(SUBDIRS)
-test: $(SUBDIRS) simd-clang
+.PHONY: test clean simd-clang omp-clang $(SUBDIRS)
+test: $(SUBDIRS) simd-clang omp-clang
 # BUILD_ROOT (optional, absolute) puts each example's build in its own subdirectory there,
 # so a run can start from an empty directory.
 $(SUBDIRS):
@@ -23,6 +23,17 @@ simd-clang: $(SIMD_DIRS)
 	  for d in $(SIMD_DIRS); do \
 	    $(MAKE) -C $$d test CC=clang BUILD=$(if $(BUILD_ROOT),$(BUILD_ROOT)/$$d-clang,build/clang) || exit 1; done; \
 	else echo "SKIPPED: clang not found, SIMD examples tested with gcc only"; fi
+
+# The second OpenMP runtime (libomp), and race checks with ThreadSanitizer and Archer. A race check
+# that vanishes silently is worse than none, so CI sets REQUIRE_ARCHER=1.
+OMP_DIRS = omp-stencil
+include archer.mk
+omp-clang: $(OMP_DIRS)
+	@if test -f "$(ARCHER)"; then \
+	  for d in $(OMP_DIRS); do \
+	    $(MAKE) -C $$d test tsan CC=clang BUILD=$(if $(BUILD_ROOT),$(BUILD_ROOT)/$$d-clang,build/clang) || exit 1; done; \
+	elif test -n "$(REQUIRE_ARCHER)"; then echo "clang with libomp and Archer is required" >&2; exit 1; \
+	else echo "SKIPPED: clang with libomp and Archer not found, OpenMP race checks not run"; fi
 
 clean:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d clean || exit 1; done
