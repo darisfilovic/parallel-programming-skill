@@ -1,6 +1,6 @@
 ! Fortran scoping rules that differ from C, or that surprise people. See scope.c for the method.
 module scope_f
-  use, intrinsic :: iso_c_binding, only: c_char, c_int, c_loc, c_null_char, c_ptr
+  use, intrinsic :: iso_c_binding, only: c_char, c_int, c_loc, c_null_char, c_null_ptr, c_ptr
   use omp_lib, only: omp_get_num_threads
   implicit none
   private
@@ -80,8 +80,14 @@ contains
 
   subroutine allocatable_local()
     integer, allocatable, target :: x(:)
-    allocate (x(10))
-    call record(c_loc(x))
+    integer :: ierr
+    allocate (x(10), stat=ierr)
+    ! Every thread must call record, which contains a barrier. A null address fails the rule.
+    if (ierr == 0) then
+      call record(c_loc(x))
+    else
+      call record(c_null_ptr)
+    end if
   end subroutine allocatable_local
 
 end module scope_f

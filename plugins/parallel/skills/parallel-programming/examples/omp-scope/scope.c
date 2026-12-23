@@ -4,12 +4,13 @@
  * No variable under test is written by two threads, so the program has no data race. The Fortran
  * half (scope_f.f90) reports through the same functions.
  *
- * Usage: scope. Needs at least 2 threads. Exit 0 ok, 1 a rule does not hold, 2 usage or too few
- * threads. */
+ * Usage: scope. Needs at least 2 threads. Exit 0 ok, 1 a rule does not hold or was not measured, 2
+ * usage or too few threads, 3 allocation failure. */
 #include <omp.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 #define MAX_THREADS 64
 
@@ -26,16 +27,22 @@ void record(const void *p)
 #pragma omp barrier
 }
 
-/* Called by one thread after the region. */
+/* Called by one thread after the region. A thread that recorded nothing fails the rule. */
 void expect(const char *name, int want_shared, int team)
 {
-    int same = 0;
-    for (int i = 0; i < team; i++)
+    int same = 0, unset = 0;
+    for (int i = 0; i < team; i++) {
+        unset += seen[i] == 0;
         for (int j = 0; j < i; j++)
             same += seen[i] == seen[j];
+    }
+    memset(seen, 0, sizeof seen); /* so the next rule cannot pass on these addresses */
     int all_same = same == team * (team - 1) / 2;
-    const char *got = all_same ? "shared" : same == 0 ? "private" : "mixed";
-    int ok = want_shared ? all_same : same == 0;
+    const char *got = unset != 0    ? "not recorded"
+                      : all_same    ? "shared"
+                      : same == 0   ? "private"
+                                    : "mixed";
+    int ok = unset == 0 && (want_shared ? all_same : same == 0);
     printf("%-46s %s\n", name, got);
     if (!ok) {
         fprintf(stderr, "FAIL: %s is %s\n", name, got);
@@ -130,8 +137,8 @@ static int regions(void)
         free(block);
     }
     if (null_block) {
-        fprintf(stderr, "FAIL: allocation failed\n");
-        failures++;
+        fprintf(stderr, "allocation failed\n");
+        exit(3); /* outside the region, so no thread is left waiting */
     }
     expect("C: heap block passed on with copyprivate", 1, team);
     return team;
@@ -167,6 +174,11 @@ int main(int argc, char *argv[])
     int team = regions();
     if (team == 0)
         return 2;
+#ifdef SCOPE_BREAK
+    for (int i = 0; i < 4; i++)
+        seen[i] = i < 2 ? 1 : (uintptr_t)i; /* two threads share an address, two do not */
+    expect("test: partly shared", 0, 4);
+#endif
     values(team);
     scope_fortran();
     if (failures != 0)

@@ -10,6 +10,14 @@ SAN = -O1 -fno-omit-frame-pointer -fsanitize=address,undefined -fno-sanitize-rec
 OPTS = -fopenmp -ffp-contract=off -D_POSIX_C_SOURCE=200809L
 BUILD ?= build
 B = $(abspath $(BUILD))
+# A lost barrier can hang; the timeout turns that into a failure.
+RUN = timeout 60 env
+comma := ,
+
+# expect_fail CODE MESSAGE CMD: CMD exits CODE and prints MESSAGE (a grep -E pattern) on stderr.
+expect_fail = rc=0; $(RUN) $(3) >/dev/null 2>$(B)/err || rc=$$?; \
+	test $$rc -eq $(1) || { cat $(B)/err; echo "expected exit $(1), got $$rc: $(3)" >&2; exit 1; }; \
+	grep -qE $(2) $(B)/err || { cat $(B)/err; echo "missing $(2): $(3)" >&2; exit 1; }
 
 .PHONY: all test tsan clean
 all: $(addprefix $(B)/,stencil stencil-san stencil-delay stencil-broken)
@@ -32,15 +40,18 @@ $(B)/stencil-broken: stencil.c
 	$(CC) $(CFLAGS) $(OPTS) -DSTENCIL_TESTING -DSTENCIL_BREAK $< -o $@ -lm
 
 test: all
-	OMP_NUM_THREADS=4 $(B)/stencil
-	for p in 1 2 3; do OMP_NUM_THREADS=$$p $(B)/stencil 101 67 51 >/dev/null; done
-	OMP_NUM_THREADS=4 $(B)/stencil-delay 20 20 10 >/dev/null
+	$(RUN) OMP_NUM_THREADS=4 $(B)/stencil
+	for p in 1 2 3; do $(RUN) OMP_NUM_THREADS=$$p $(B)/stencil 101 67 51 >/dev/null; done
+	# These builds also check that every version really used the whole team.
+	for a in "4 20 20 10" "2 9 9 5" "7 5 9 4"; do set -- $$a; \
+	  $(RUN) OMP_DYNAMIC=false OMP_NUM_THREADS=$$1 $(B)/stencil-delay $$2 $$3 $$4 >/dev/null; done
+	$(call expect_fail,1,'^FAIL: loop used 1 threads$(comma) expected 4$$',OMP_THREAD_LIMIT=1 OMP_NUM_THREADS=4 $(B)/stencil-delay 20 20 2)
 	# More threads than rows, one interior row, odd and even iteration counts.
-	for a in "3 3 1" "3 9 2" "5 3 7" "40 33 20"; do OMP_NUM_THREADS=7 $(B)/stencil-san $$a >/dev/null; done
-	rc=0; OMP_NUM_THREADS=4 $(B)/stencil-broken 20 20 10 >/dev/null 2>$(B)/err || rc=$$?; test $$rc -eq 1
-	grep -qx 'FAIL: region differs from the serial result' $(B)/err
-	for a in "2 9 1" "9 9" "9 9 0" "9 9x 1" "-9 9 1" "9 20001 1"; do \
-	  rc=0; $(B)/stencil $$a 2>$(B)/err || rc=$$?; test $$rc -eq 2; grep -q '^usage: ' $(B)/err; done
+	for a in "3 3 1" "3 9 1" "3 9 2" "5 3 7" "40 33 20"; do $(RUN) OMP_NUM_THREADS=7 $(B)/stencil-san $$a >/dev/null; done
+	$(call expect_fail,1,'^FAIL: region differs from the serial result$$',OMP_NUM_THREADS=4 $(B)/stencil-broken 20 20 10)
+	# The limit lets the first array succeed and a later one fail.
+	(ulimit -v 5000000; $(call expect_fail,3,'^allocation failed for 20000 x 20000$$',OMP_NUM_THREADS=2 $(B)/stencil 20000 20000 1))
+	for a in "2 9 1" "9 9" "9 9 0" "9 9x 1" "-9 9 1" "9 20001 1"; do $(call expect_fail,2,'^usage: ',$(B)/stencil $$a); done
 
 # Race check with clang and Archer. ../Makefile runs it where they are installed.
 include ../archer.mk

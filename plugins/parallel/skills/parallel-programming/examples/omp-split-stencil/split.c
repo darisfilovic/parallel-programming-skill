@@ -129,6 +129,36 @@ static void init(double *a, size_t nj, size_t ni)
             a[j * ni + i] = (double)((j * 31 + i * 17) % 101);
 }
 
+/* Test builds run two teams at the same time, each on its own array. A "static" face pointer in
+ * split_step would be shared by both teams. Returns the number of teams with a wrong result. */
+static int two_teams(const double *ref, size_t nj, size_t ni, long steps)
+{
+    int bad = 0;
+#ifdef SPLIT_TESTING
+    omp_set_max_active_levels(2);
+#pragma omp parallel num_threads(2) default(none) shared(ref, nj, ni, steps) reduction(+ : bad)
+    {
+        double *b = malloc(nj * ni * sizeof *b);
+        int err = b == NULL;
+        if (!err) {
+            init(b, nj, ni);
+#pragma omp parallel num_threads(2) default(none) shared(b, nj, ni, steps) reduction(| : err)
+            {
+                int e = 0;
+                for (long s = 0; s < steps && e == 0; s++)
+                    e = split_step(b, nj, ni);
+                err |= e;
+            }
+        }
+        bad += err || memcmp(ref, b, nj * ni * sizeof *b) != 0;
+        free(b);
+    }
+#else
+    (void)ref, (void)nj, (void)ni, (void)steps;
+#endif
+    return bad;
+}
+
 static int parse(const char *s, long min, long max, long *out)
 {
     char *end;
@@ -179,6 +209,14 @@ int main(int argc, char *argv[])
            1e3 * (t1 - t0), threads, 1e3 * (t2 - t1));
     if (memcmp(ref, a, nj * ni * sizeof *a) != 0) {
         fprintf(stderr, "FAIL: the threaded result differs from the serial result\n");
+        rc = 1;
+    } else if (nj == 3 && ni == 9 && steps == 1 && ref[9 + 5] != 176.0 / 5.0) {
+        /* Both runs share the kernels, so check one cell by hand: it starts as 15 with the
+         * neighbors 99, 32, 85 and 46, so its faces are 57, 23.5, 50 and 30.5. */
+        fprintf(stderr, "FAIL: cell (1, 5) is %g, expected 35.2\n", ref[9 + 5]);
+        rc = 1;
+    } else if (two_teams(ref, nj, ni, steps) != 0) {
+        fprintf(stderr, "FAIL: two teams at the same time disturb each other\n");
         rc = 1;
     } else {
         puts("ok: results are identical bit for bit");

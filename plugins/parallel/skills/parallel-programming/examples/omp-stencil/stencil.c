@@ -53,10 +53,26 @@ static void init_rows(const grid *g, size_t lo, size_t hi)
             g->x[j * g->ni + i] = g->y[j * g->ni + i] = (double)((j * 31 + i * 17) % 101);
 }
 
+/* Test builds note which threads swept a row, so a version that runs serially cannot pass. */
+#ifdef STENCIL_TESTING
+static int swept[1024];
+static void mark_thread(void)
+{
+    int t = omp_get_thread_num();
+    if (t < 1024) {
+#pragma omp atomic write
+        swept[t] = 1;
+    }
+}
+#else
+static inline void mark_thread(void) {}
+#endif
+
 static inline void sweep_row(const double *restrict x, double *restrict y, size_t ni, size_t j)
 {
     const double *mid = x + j * ni, *up = mid - ni, *down = mid + ni;
     double *out = y + j * ni;
+    mark_thread();
     for (size_t i = 1; i < ni - 1; i++)
         out[i] = (mid[i] + mid[i - 1] + mid[i + 1] + up[i] + down[i]) / 5.0;
 }
@@ -157,6 +173,9 @@ static double *solve_high_level(const grid *g)
 
 static int run(const char *name, double *(*solve)(const grid *), const grid *g, double *ref)
 {
+#ifdef STENCIL_TESTING
+    memset(swept, 0, sizeof swept);
+#endif
     double t = now();
     const double *result = solve(g);
     t = now() - t;
@@ -165,9 +184,26 @@ static int run(const char *name, double *(*solve)(const grid *), const grid *g, 
         return 3;
     }
     printf("%-10s %9.3f ms\n", name, 1e3 * t);
+#ifdef STENCIL_TESTING
+    int used = 0, want = solve == solve_serial ? 1 : omp_get_max_threads();
+    for (int i = 0; i < 1024; i++)
+        used += swept[i];
+    if ((size_t)want > g->nj - 2)
+        want = (int)(g->nj - 2);
+    if (used != want) {
+        fprintf(stderr, "FAIL: %s used %d threads, expected %d\n", name, used, want);
+        return 1;
+    }
+#endif
     size_t bytes = g->nj * g->ni * sizeof *ref;
     if (solve == solve_serial) {
         memcpy(ref, result, bytes);
+        /* All versions share one kernel, so check it once by hand: cell (1, 5) starts as 15 with
+         * the neighbors 99, 32, 85 and 46. */
+        if (g->nj == 3 && g->ni == 9 && g->iters == 1 && ref[9 + 5] != 277.0 / 5.0) {
+            fprintf(stderr, "FAIL: cell (1, 5) is %g, expected 55.4\n", ref[9 + 5]);
+            return 1;
+        }
     } else if (memcmp(ref, result, bytes) != 0) {
         fprintf(stderr, "FAIL: %s differs from the serial result\n", name);
         return 1;

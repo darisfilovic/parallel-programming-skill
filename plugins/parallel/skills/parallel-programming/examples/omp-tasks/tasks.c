@@ -29,15 +29,30 @@ static double now(void)
 /* Test builds count the tasks that another thread may run. Such a task is not in a final region. */
 #ifdef TASKS_COUNT
 static long deferrable;
+static int team;    /* threads that could take a task */
+static int creator; /* the thread that starts the tree */
+static int moved;   /* did another thread run a task? */
 static void count_task(void)
 {
     if (!omp_in_final()) {
 #pragma omp atomic
         deferrable++;
     }
+    /* Slow tasks give the idle threads time to take one. */
+    nanosleep(&(struct timespec){.tv_nsec = 1000000}, NULL);
+    if (omp_get_thread_num() != creator) {
+#pragma omp atomic write
+        moved = 1;
+    }
+}
+static void note_team(void)
+{
+    team = omp_get_num_threads();
+    creator = omp_get_thread_num();
 }
 #else
 static void count_task(void) {}
+static void note_team(void) {}
 #endif
 
 /* Sum of v[lo..hi). Both halves meet at mid, so no element is lost when the size is odd. */
@@ -83,7 +98,10 @@ static double sum_parallel(const double *v, long n)
     /* One thread creates the tree; the others take tasks while they wait at the end of single. */
 #pragma omp parallel default(none) shared(v, n, s)
 #pragma omp single
-    s = sum_task(v, 0, n);
+    {
+        note_team();
+        s = sum_task(v, 0, n);
+    }
     return s;
 }
 
@@ -127,10 +145,18 @@ int main(int argc, char *argv[])
         goto out;
     }
 #ifdef TASKS_COUNT
+    if (team != omp_get_max_threads()) {
+        fprintf(stderr, "FAIL: a team of %d threads, expected %d\n", team, omp_get_max_threads());
+        goto out;
+    }
     long want = expected_tasks(n);
     if (deferrable != want) {
         fprintf(stderr, "FAIL: %ld tasks can move to another thread, expected %ld\n", deferrable,
                 want);
+        goto out;
+    }
+    if (want >= 15 && team > 1 && !moved) {
+        fprintf(stderr, "FAIL: no task ran on another thread\n");
         goto out;
     }
 #endif
