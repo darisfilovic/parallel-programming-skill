@@ -7,7 +7,7 @@
  *               synchronization is one barrier per iteration
  *
  * Every version calls the same row kernel, so the results must be identical bit for bit for any
- * number of threads. Timings are printed, not asserted.
+ * number of threads. Timings include the initialization (first touch) and are not asserted.
  *
  * Usage: stencil [NJ NI ITERATIONS]  (default 1002 1002 200). Exit 0 ok, 1 results differ, 2 bad
  * arguments, 3 allocation or clock failure. */
@@ -193,12 +193,26 @@ int main(int argc, char *argv[])
         return 2;
     }
     size_t cells = (size_t)nj * (size_t)ni;
-    grid g = {.nj = (size_t)nj, .ni = (size_t)ni, .iters = (int)iters};
-    g.x = malloc(cells * sizeof *g.x);
-    g.y = malloc(cells * sizeof *g.y);
+    static const struct {
+        const char *name;
+        double *(*solve)(const grid *);
+    } version[] = {{"serial", solve_serial},
+                   {"loop", solve_loop},
+                   {"region", solve_region},
+                   {"high level", solve_high_level}};
+    enum { VERSIONS = sizeof version / sizeof version[0] };
+    /* Each version gets its own untouched arrays, allocated before any is used. In shared arrays
+     * the serial run would touch every page first and decide where all versions find their data. */
+    grid g[VERSIONS] = {0};
+    int rc = 3, missing = 0;
     double *ref = malloc(cells * sizeof *ref);
-    int rc = 3;
-    if (g.x == NULL || g.y == NULL || ref == NULL) {
+    for (int v = 0; v < VERSIONS; v++) {
+        g[v] = (grid){.nj = (size_t)nj, .ni = (size_t)ni, .iters = (int)iters};
+        g[v].x = malloc(cells * sizeof *g[v].x);
+        g[v].y = malloc(cells * sizeof *g[v].y);
+        missing += g[v].x == NULL || g[v].y == NULL;
+    }
+    if (missing != 0 || ref == NULL) {
         fprintf(stderr, "allocation failed for %ld x %ld\n", nj, ni);
         goto out;
     }
@@ -209,14 +223,16 @@ int main(int argc, char *argv[])
     threads = omp_get_num_threads();
     printf("%ld x %ld, %ld iterations, %d threads\n", nj, ni, iters, threads);
 
-    if ((rc = run("serial", solve_serial, &g, ref)) == 0 &&
-        (rc = run("loop", solve_loop, &g, ref)) == 0 &&
-        (rc = run("region", solve_region, &g, ref)) == 0 &&
-        (rc = run("high level", solve_high_level, &g, ref)) == 0)
+    rc = 0;
+    for (int v = 0; v < VERSIONS && rc == 0; v++)
+        rc = run(version[v].name, version[v].solve, &g[v], ref);
+    if (rc == 0)
         puts("ok: all versions match the serial result bit for bit");
 out:
-    free(g.x);
-    free(g.y);
+    for (int v = 0; v < VERSIONS; v++) {
+        free(g[v].x);
+        free(g[v].y);
+    }
     free(ref);
     return rc;
 }
