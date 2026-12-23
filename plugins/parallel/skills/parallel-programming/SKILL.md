@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, vectorizing (omp simd, intrinsics), timing, testing or debugging such code; estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth (STREAM); designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses, slow strided loops) or estimating their memory traffic or message time; writing global sums and reductions (Kahan, results that change with thread or rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters, ru_maxrss) or reading perf, Callgrind, likwid or Advisor reports; reporting performance; finding memory errors (out-of-bounds, leaks, buffer overflows) in C, C++ or Fortran with Valgrind or sanitizers, or races in threaded code; or writing Makefile or CMake/CTest builds and tests for them.
+description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, vectorizing (omp simd, intrinsics), timing, testing or debugging such code; fixing OpenMP races, data scope, barriers, tasks or poor thread scaling (NUMA, affinity); estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth (STREAM); designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses) or estimating memory traffic or message time; writing global sums (Kahan, results that change with thread or rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters, ru_maxrss) or reading perf, Callgrind, likwid or Advisor reports; reporting performance; finding memory errors (out-of-bounds, leaks, buffer overflows) with Valgrind or sanitizers; or writing Makefile or CMake/CTest builds and tests for them.
 ---
 
 # Parallel programming
@@ -43,6 +43,18 @@ from a model or a measurement, never from intuition.
   spatial hash before writing it: a full fine grid grows 4x (2D) or 8x (3D) per AMR level.
 - Accumulate large integer sums in 64-bit types and pass the matching MPI datatype
   (`MPI_INT64_T` for `int64_t`). Split work so every item is covered once for any rank count.
+- OpenMP: use `default(none)` and declare temporaries inside the loop. In C an inner loop index
+  declared before the region is shared. `private` starts uninitialized; use `firstprivate`.
+- Give a pointer swap or any serial step inside a region a barrier before and after it:
+  `omp single` has the second one, `masked` and `if (id == 0)` do not. `nowait` is safe only between
+  loops with the same iterations and an explicit `schedule(static)`, never before a neighbor read or
+  the use of a `reduction` result.
+- Initialize arrays in parallel with the schedule of the compute loop, and bind threads with
+  `OMP_PLACES=cores OMP_PROC_BIND=close` or `spread` (`OMP_CPU_BIND` does not exist).
+- Tasks need a cutoff: call a plain serial function for pieces under 10 us or more of work. A
+  `final` clause does not replace it.
+- Trust ThreadSanitizer on OpenMP code only with clang and Archer active. With gcc's libgomp it
+  reports races in correct code.
 - `#pragma omp simd` is an unchecked promise. Find the dependence first: `reduction` for sums,
   `safelen(d)` for a read of `a[i - d]`, private lanes for histograms.
 - Prove vectorization in the machine code (`objdump -d`, packed `pd`/`ps` instructions) or with
@@ -102,6 +114,9 @@ The material follows Robey and Zamora, *Parallel and High Performance Computing*
 - gcc vectorizes at `-O2` since version 12, but gcc 13 skips loops with an unknown trip count.
   Intel `icc` and its `#pragma simd` are gone (`icx`, `omp simd`). `#pragma omp collapse(2)` alone
   is not a directive, and `aligned` without a number does not mean 64 bytes.
+- Chapter 7: `OMP_CPU_BIND` is `OMP_PROC_BIND`; `master` is deprecated for `masked` (gcc 12 or
+  later); Allinea/Arm MAP is Linaro MAP. The merged-region stencil has a race at the pointer swap,
+  and the task sum has a reversed `final` and loses elements.
 - Open MPI 5 removed the C++ bindings (`-lmpi_cxx` in old ERT configs fails); Intel Advisor's
   CLI is `advisor`; Parallel Studio became oneAPI; Intel Power Gadget is discontinued (use
   PCM); hwloc dropped netloc in 2.10; `lstopo` needs no source-built cairo.
@@ -116,6 +131,7 @@ Read only the file the task needs.
 | `references/performance-limits.md` | memory bandwidth, STREAM, arithmetic intensity, roofline, machine balance |
 | `references/data-layout.md` | multidimensional arrays, C/Fortran interop, AoS, SoA, AoSoA, cache lines, three Cs, padding, streaming stores, gathers |
 | `references/vectorization.md` | why a loop stays scalar, compiler reports, `omp simd` clauses, flags, 512-bit defaults, multiversioning, intrinsics |
+| `references/openmp.md` | data scope, barriers and `nowait`, schedules, construct costs, false sharing, first touch and binding, high-level OpenMP, tasks, finding races |
 | `references/global-sums.md` | accurate and bitwise reproducible sums, Kahan and two-sum, threads, MPI, GPUs |
 | `references/parallel-algorithms.md` | complexity versus real cost, table lookup, spatial hashing, AMR neighbors, hash sort, prefix sums and filters |
 | `references/measuring-performance.md` | timers, warm-up and repeats, timing MPI programs |
@@ -150,3 +166,7 @@ all). Copy and adapt them instead of writing from scratch:
 - `examples/simd-dependence/`: `reduction`, `safelen`, histograms and a pragma that breaks results.
 - `examples/simd-kahan/`: AVX2, AVX-512 and portable compensated sums chosen at run time (the
   AVX-512 version was compiled but not run).
+- `examples/omp-scope/`: what is shared or private in C and Fortran, checked by address.
+- `examples/omp-stencil/`: serial, loop-level, one region and high-level OpenMP; race check.
+- `examples/omp-split-stencil/`: private and shared work arrays in a routine called by a team.
+- `examples/omp-tasks/`: recursive sum with a cutoff and a checked task count.

@@ -8,9 +8,9 @@ programming:
 - GPU programming with CUDA, OpenCL and portability layers;
 - profiling and performance models.
 
-> **Status:** early development. The skill covers performance models, timing, testing and
-> memory correctness (MPI and OpenMP basics), with tested examples. GPU, SIMD and profiling
-> content follows.
+> **Status:** early development. The skill covers performance models, profiling, data
+> layout, parallel algorithms, SIMD, OpenMP, testing and memory correctness, with tested examples.
+> More MPI and GPU content follows.
 
 ## Install
 
