@@ -16,8 +16,8 @@
   use-after-free, leaks (LeakSanitizer, on by default on Linux). About 2 times slower.
 - **UndefinedBehaviorSanitizer (`-fsanitize=undefined`):** signed overflow, bad shifts,
   misaligned access. Combine with ASan.
-- **ThreadSanitizer (`-fsanitize=thread`):** data races. Not with ASan. For OpenMP use a TSan
-  aware runtime (LLVM's Archer for Clang).
+- **ThreadSanitizer (`-fsanitize=thread`):** data races. Not with ASan. OpenMP code needs
+  clang with Archer loaded, or correct code shows races too: see `openmp.md`.
 - **MemorySanitizer:** uninitialized reads, Clang only, needs every library rebuilt.
 - Intel Inspector is discontinued (end of life); Intel recommends sanitizers instead.
 - ASan and Valgrind cannot run on the same binary: keep two builds.
