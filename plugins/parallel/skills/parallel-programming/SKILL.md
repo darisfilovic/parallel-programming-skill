@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, vectorizing (omp simd, intrinsics), timing, testing or debugging such code; fixing OpenMP races, data scope, barriers, tasks or poor thread scaling (NUMA, affinity); estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth (STREAM); designing C/C++/Fortran data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses) or estimating memory traffic or message time; writing global sums (Kahan, results that change with thread or rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters, ru_maxrss) or reading perf, Callgrind, likwid or Advisor reports; reporting performance; finding memory errors (out-of-bounds, leaks, buffer overflows) with Valgrind or sanitizers; or writing Makefile or CMake/CTest builds and tests for them.
+description: Parallel and HPC programming in C, C++ and Fortran with OpenMP, MPI, SIMD and GPUs. Use when writing, parallelizing, vectorizing (omp simd, intrinsics), timing, testing or debugging such code; fixing OpenMP races, data scope, barriers, tasks or poor thread scaling (NUMA, affinity); fixing MPI deadlocks, ghost cells or rank binding; estimating speedup, peak FLOP rate, bandwidth, arithmetic intensity, memory per rank or energy; building roofline models or measuring bandwidth (STREAM); designing data layouts (AoS vs SoA, contiguous or sparse arrays, cache misses) or estimating memory traffic or message time; writing global sums (Kahan, results that change with rank count), prefix sums, parallel filters, spatial hashing, AMR neighbors or table lookups; profiling C, C++ or Fortran (hot spots, counters, ru_maxrss) or reading perf, Callgrind or likwid reports; reporting performance; finding memory errors (overflows, leaks) with Valgrind or sanitizers; or writing Makefile or CMake/CTest builds and tests for them.
 ---
 
 # Parallel programming
@@ -43,6 +43,15 @@ from a model or a measurement, never from intuition.
   spatial hash before writing it: a full fine grid grows 4x (2D) or 8x (3D) per AMR level.
 - Accumulate large integer sums in 64-bit types and pass the matching MPI datatype
   (`MPI_INT64_T` for `int64_t`). Split work so every item is covered once for any rank count.
+- MPI: never let all ranks `MPI_Send` first; it works only while the library buffers. Use
+  `MPI_Sendrecv` or `MPI_Irecv`, `MPI_Isend`, `MPI_Waitall`. Test with `MPI_Ssend` in place of
+  `MPI_Send` and under `timeout`.
+- Ghost cells: the upper send starts at `n - halo`, not `n - 1`. Corners need one dimension after the
+  other with a wait between. Test with halo 2, unequal sizes and the global index in every cell.
+- Uneven parts need `MPI_Scatterv` and `MPI_Gatherv`. Stop a failing rank with `MPI_Abort`, not `exit`.
+- Hybrid: `MPI_Init_thread`, stop if `provided < required`, and give each rank its cores
+  (`--map-by package:PE=<threads>`): by default all threads of a rank can end up on
+  one core.
 - OpenMP: use `default(none)` and declare temporaries inside the loop. In C an inner loop index
   declared before the region is shared. `private` starts uninitialized; use `firstprivate`.
 - Give a pointer swap or any serial step inside a region a barrier before and after it:
@@ -117,6 +126,9 @@ The material follows Robey and Zamora, *Parallel and High Performance Computing*
 - Chapter 7: `OMP_CPU_BIND` is `OMP_PROC_BIND`; `master` is deprecated for `masked` (gcc 12 or
   later); Allinea/Arm MAP is Linaro MAP. The merged-region stencil has a race at the pointer swap,
   and the task sum has a reversed `final` and loses elements.
+- Chapter 8: MPI is at 5.0 (2025), not 3.1; large counts came with 4.0. The Kahan loop drops the last
+  element on one rank, the 3D exchange works only for a halo of 1, the corners of the Cartesian
+  version are wrong, and `provided !=` must be `<`.
 - Open MPI 5 removed the C++ bindings (`-lmpi_cxx` in old ERT configs fails); Intel Advisor's
   CLI is `advisor`; Parallel Studio became oneAPI; Intel Power Gadget is discontinued (use
   PCM); hwloc dropped netloc in 2.10; `lstopo` needs no source-built cairo.
@@ -138,6 +150,7 @@ Read only the file the task needs.
 | `references/profiling.md` | choosing a profiler, Callgrind, perf, likwid, Advisor, clock frequency, peak memory |
 | `references/development-workflow.md` | project plan, tolerance tests, CMake and CTest for MPI, choosing a parallel model |
 | `references/memory-correctness.md` | Valgrind, sanitizers, memory checks under MPI, common memory bugs |
+| `references/mpi.md` | deadlocks, collectives, uneven scatter, ghost cells, datatypes, process grids, hybrid MPI and OpenMP, binding, finding bugs |
 | `references/mpi-correctness.md` | integer overflow, MPI datatypes, even work splits, rank 0 output |
 
 ## Examples
@@ -170,3 +183,7 @@ all). Copy and adapt them instead of writing from scratch:
 - `examples/omp-stencil/`: serial, loop-level, one region and high-level OpenMP; race check.
 - `examples/omp-split-stencil/`: private and shared work arrays in a routine called by a team.
 - `examples/omp-tasks/`: recursive sum with a cutoff and a checked task count.
+- `examples/mpi-sendrecv/`: safe exchanges, and a shim that exposes hidden deadlocks.
+- `examples/mpi-scatter-gather/`: uneven scatter, reduction and gather, input from rank 0.
+- `examples/mpi-ghost-exchange/`: 2D and 3D ghost cells of any width, every cell checked.
+- `examples/mpi-hybrid-stencil/`: MPI plus OpenMP with overlapped communication.
