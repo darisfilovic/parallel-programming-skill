@@ -30,7 +30,7 @@ $(B)/split-broken: split.c
 test: all
 	OMP_NUM_THREADS=4 $(B)/split
 	for p in 1 2 3; do OMP_NUM_THREADS=$$p $(B)/split 101 67 21 >/dev/null; done
-	# More threads than rows, and a slow last thread.
+	# More threads than rows, and a slow first thread.
 	for a in "3 3 1" "3 9 2" "5 3 7" "40 33 5"; do OMP_NUM_THREADS=7 $(B)/split-san $$a >/dev/null; done
 	# The serial step makes 2 allocations, the team of 4 makes calls 3 to 7. Whichever fails, all
 	# threads must leave together: no hang, no leak, exit 3.
@@ -38,8 +38,9 @@ test: all
 	  SPLIT_FAIL_ALLOC=$$k OMP_NUM_THREADS=4 timeout 60 $(B)/split-san 9 9 1 >/dev/null 2>$(B)/err || rc=$$?; \
 	  test $$rc -eq 3; grep -qx 'allocation failed for 9 x 9' $(B)/err; done
 	SPLIT_FAIL_ALLOC=8 OMP_NUM_THREADS=4 $(B)/split-san 9 9 1 >/dev/null
-	rc=0; OMP_NUM_THREADS=4 $(B)/split-broken 40 40 5 >/dev/null 2>$(B)/err || rc=$$?; test $$rc -eq 1
-	grep -qx 'FAIL: the threaded result differs from the serial result' $(B)/err
+	for p in 2 4; do rc=0; \
+	  OMP_NUM_THREADS=$$p $(B)/split-broken 40 40 5 >/dev/null 2>$(B)/err || rc=$$?; test $$rc -eq 1; \
+	  grep -qx 'FAIL: the threaded result differs from the serial result' $(B)/err; done
 	for a in "2 9 1" "9 9" "9 9 0" "9 9x 1" "-9 9 1"; do \
 	  rc=0; $(B)/split $$a 2>$(B)/err || rc=$$?; test $$rc -eq 2; grep -q '^usage: ' $(B)/err; done
 

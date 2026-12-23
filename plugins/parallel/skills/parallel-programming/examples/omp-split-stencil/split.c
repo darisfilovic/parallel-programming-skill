@@ -37,11 +37,12 @@ static void *xmalloc(size_t bytes)
     return malloc(bytes);
 }
 
-/* Test builds make the last thread slow, so a neighbor that does not wait reads unset faces. */
+/* Test builds make thread 0 slow: thread 1 needs its last face, and reads it unset without a
+ * barrier. (Nobody needs a face from the last thread, so delaying that one would show nothing.) */
 static void test_delay(void)
 {
 #ifdef SPLIT_TESTING
-    if (omp_get_thread_num() == omp_get_num_threads() - 1)
+    if (omp_get_thread_num() == 0)
         nanosleep(&(struct timespec){.tv_nsec = 5000000}, NULL);
 #endif
 }
