@@ -62,6 +62,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   a program that is built and run, which the eval sandbox does not always allow. NUMA effects are
   described but were not measured. The reference also separates first touch from page faults in a
   timed loop, and compares `masked` with a thread number test for gcc and clang.
+- Chapter 8 material (MPI): a reference on deadlocks and buffering, collectives, uneven scatter and
+  gather, user-defined reductions, ghost cells, datatypes, process grids, hybrid MPI and OpenMP with
+  binding, and finding bugs, with the mistakes in the book's code. Four tested examples: safe
+  exchanges with a shim that exposes hidden deadlocks, uneven scatter and gather, 2D and 3D ghost
+  cells of any width, and a hybrid stencil with overlapped communication. They were run with Open
+  MPI 4.1 and 6.0 and with MPICH 4.2. Five eval cases.
 - Race checks of the OpenMP examples with ThreadSanitizer and Archer. They are skipped with a
   message where clang, libomp or Archer is missing; CI installs and requires them.
 
