@@ -1,5 +1,5 @@
 ---
-description: Repairs a recursive OpenMP task sum whose final clause is inverted and which loses elements.
+description: Repairs a recursive OpenMP task sum whose final clause is inverted and which loses elements. The C code is adapted from the book's companion code (Apache-2.0, see NOTICE).
 tags: [ch07, openmp, tasks]
 max_turns: 20
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]

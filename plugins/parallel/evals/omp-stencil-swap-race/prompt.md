@@ -1,5 +1,5 @@
 ---
-description: Finds the missing barrier around a pointer swap, fixes it and proves the fix by running it.
+description: Finds the missing barrier around a pointer swap, fixes it and proves the fix by running it. The C code is adapted from the book's companion code (Apache-2.0, see NOTICE).
 tags: [ch07, openmp, race, high-level]
 max_turns: 20
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
