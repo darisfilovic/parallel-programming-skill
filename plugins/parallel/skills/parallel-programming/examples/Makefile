@@ -16,13 +16,16 @@ test: $(SUBDIRS) simd-clang omp-clang
 $(SUBDIRS):
 	$(MAKE) -C $@ test $(if $(BUILD_ROOT),BUILD=$(BUILD_ROOT)/$@)
 
+# scripts/check.sh repeats the skipped tests at the end, so that they are not lost in the output.
+NOTE_SKIP = $(if $(BUILD_ROOT),| tee -a $(BUILD_ROOT)/skipped.txt)
+
 # gcc and clang vectorize different loops, and some wrong pragmas fail only with one of them.
 SIMD_DIRS = simd-loops simd-dependence simd-kahan
 simd-clang: $(SIMD_DIRS)
 	@if command -v clang >/dev/null; then \
 	  for d in $(SIMD_DIRS); do \
 	    $(MAKE) -C $$d test CC=clang BUILD=$(if $(BUILD_ROOT),$(BUILD_ROOT)/$$d-clang,build/clang) || exit 1; done; \
-	else echo "SKIPPED: clang not found, SIMD examples tested with gcc only"; fi
+	else echo "SKIPPED: clang not found, SIMD examples tested with gcc only" $(NOTE_SKIP); fi
 
 # The second OpenMP runtime (libomp), and race checks with ThreadSanitizer and Archer. A race check
 # that vanishes silently is worse than none, so CI sets REQUIRE_ARCHER=1.
@@ -33,7 +36,7 @@ omp-clang: $(OMP_DIRS)
 	  for d in $(OMP_DIRS); do \
 	    $(MAKE) -C $$d test tsan CC=clang BUILD=$(if $(BUILD_ROOT),$(BUILD_ROOT)/$$d-clang,build/clang) || exit 1; done; \
 	elif test -n "$(REQUIRE_ARCHER)"; then echo "clang with libomp and Archer is required" >&2; exit 1; \
-	else echo "SKIPPED: clang with libomp and Archer not found, OpenMP race checks not run"; fi
+	else echo "SKIPPED: clang with libomp and Archer not found, OpenMP race checks not run" $(NOTE_SKIP); fi
 
 clean:
 	for d in $(SUBDIRS); do $(MAKE) -C $$d clean || exit 1; done

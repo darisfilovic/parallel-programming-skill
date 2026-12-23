@@ -12,8 +12,11 @@ TSAN_ENV = OMP_NUM_THREADS=4 OMP_TOOL_LIBRARIES=$(ARCHER) ARCHER_OPTIONS=verbose
            TSAN_OPTIONS=ignore_noninstrumented_modules=1:exitcode=66
 
 # $(call race_free,COMMAND) and $(call has_race,COMMAND)
-race_free = $(TSAN_ENV) $(1) >$(B)/tsan.txt 2>&1 || { cat $(B)/tsan.txt; exit 1; }; $(archer_active)
-has_race = rc=0; $(TSAN_ENV) $(1) >$(B)/tsan.txt 2>&1 || rc=$$?; test $$rc -eq 66; $(archer_active); \
-           grep -q 'WARNING: ThreadSanitizer: data race' $(B)/tsan.txt
+race_free = $(archer_run); $(archer_active); test $$rc -eq 0 || { $(archer_show) "expected no race, got exit $$rc"; }
+has_race = $(archer_run); $(archer_active); \
+           test $$rc -eq 66 && grep -q 'WARNING: ThreadSanitizer: data race' $(B)/tsan.txt || \
+           { $(archer_show) "expected a race report, got exit $$rc"; }
+archer_run = rc=0; timeout 300 env $(TSAN_ENV) $(1) >$(B)/tsan.txt 2>&1 || rc=$$?
 archer_active = grep -q '^Archer detected OpenMP application with TSan' $(B)/tsan.txt || \
-                { echo "Archer is not active, so the race check means nothing" >&2; exit 1; }
+                { $(archer_show) "Archer is not active, so the race check means nothing"; }
+archer_show = cat $(B)/tsan.txt; exec 1>&2; fail() { echo "$$1"; exit 1; }; fail
