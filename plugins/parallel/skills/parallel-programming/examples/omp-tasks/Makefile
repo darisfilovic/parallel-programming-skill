@@ -33,9 +33,9 @@ $(B)/tasks-broken: tasks.c
 test: all
 	OMP_NUM_THREADS=4 $(B)/tasks
 	for p in 1 2 7; do OMP_NUM_THREADS=$$p $(B)/tasks-count 1000003 >/dev/null; done
-	for n in 1 2 7 8 9 1000 4096 4097 8193 100001; do OMP_NUM_THREADS=4 $(B)/tasks-san $$n >/dev/null; done
+	for n in 1 2 7 8 9 1000 65536 65537 131073 1000003; do OMP_NUM_THREADS=4 $(B)/tasks-san $$n >/dev/null; done
 	rc=0; OMP_NUM_THREADS=4 $(B)/tasks-broken 1000003 >/dev/null 2>$(B)/err || rc=$$?; test $$rc -eq 1
-	grep -qE '^FAIL: [0-9]+ tasks can move to another thread, expected 255$$' $(B)/err
+	grep -qE '^FAIL: [0-9]+ tasks can move to another thread, expected 15$$' $(B)/err
 	for a in "0" "-1" "5x" "268435457" "5 5"; do \
 	  rc=0; $(B)/tasks $$a 2>$(B)/err || rc=$$?; test $$rc -eq 2; grep -q '^usage: ' $(B)/err; done
 
@@ -44,7 +44,7 @@ include ../archer.mk
 tsan:
 	@mkdir -p $(B)
 	clang $(TSAN) $(OPTS) tasks.c -o $(B)/tasks-tsan -lm
-	$(call race_free,$(B)/tasks-tsan 100001)
+	$(call race_free,$(B)/tasks-tsan 1000003)
 
 clean:
 	rm -rf $(BUILD)

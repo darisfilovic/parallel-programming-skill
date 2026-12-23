@@ -117,7 +117,7 @@ Measured with 6 threads (2 threads in parentheses):
 | --- | --- | --- | --- | --- |
 | 52 x 52, 100000 sweeps | 114 | 459 | 437 | 232 |
 | 202 x 202, 20000 sweeps | 354 | 154 | 153 | 109 |
-| 2002 x 2002, 100 sweeps | 270 | 148 | 149 | 146 |
+| 2002 x 2002, 100 sweeps | 276 | 157 | 150 | 149 |
 
 Tiny grid: threads lose in every form. Medium: fewer barriers gain 30 %. Large: bandwidth is the
 limit and the style does not matter.
@@ -162,8 +162,10 @@ part of the arrays, like an MPI rank with shared memory.
 #pragma omp parallel default(none) shared(g)
 {
     int t = omp_get_thread_num(), p = omp_get_num_threads();
-    size_t lo = n * (size_t)t / (size_t)p, hi = n * ((size_t)t + 1) / (size_t)p;
-    init_rows(g, lo, hi);                 /* first touch with the same bounds */
+    size_t n = g->nj - 2;                 /* interior rows; rows 0 and nj - 1 are boundaries */
+    size_t lo = 1 + n * (size_t)t / (size_t)p, hi = 1 + n * ((size_t)t + 1) / (size_t)p;
+    /* first touch: the same rows, plus the boundary rows for the first and the last thread */
+    init_rows(g, t == 0 ? 0 : lo, t == p - 1 ? g->nj : hi);
 #pragma omp barrier
     double *x = g->x, *y = g->y;          /* private pointers: each thread swaps its own */
     for (int it = 0; it < iters; it++) {
@@ -187,14 +189,17 @@ Tested example: `examples/omp-stencil/` (four versions, equal bit for bit, race 
 
 - For recursion, linked structures and irregular work. For plain loops use `for` or `taskloop`.
 - One thread creates the tree inside `parallel` + `single`; idle threads run the tasks.
-- Stop creating tasks when a piece of work takes less than about 10 to 100 us; solve it serially.
+- Stop creating tasks when a piece of work takes less than about 10 to 100 us, and call a plain
+  serial function there.
 - `final(expr)` means "from here on run everything in this task on the same thread". It belongs on
-  **small** sizes: `final(n <= CUTOFF)`. With the test reversed only the first tasks run in parallel.
-  `omp_in_final()` shows it.
+  **small** sizes: `final(n <= CUTOFF)`. With the test reversed only the first tasks run in parallel;
+  `omp_in_final()` shows it. `final` does not replace the serial function: the runtime still handles
+  every task below the cutoff, and a recursion down to one element stays slower than serial code.
 - A variable that a task writes for its parent needs `shared` (locals are `firstprivate` in a task),
   and the parent must `taskwait` before it reads the value or returns.
 - A pairwise sum whose tree depends only on `n` gives the same bits for any thread count.
-- Deep recursion on worker threads: raise `OMP_STACKSIZE`; `ulimit -s` changes only the first thread.
+- Deep recursion on worker threads: raise `OMP_STACKSIZE`. It does not change the first thread, whose
+  stack comes from `ulimit -s`. With gcc on Linux the workers also take `ulimit -s` as their default.
 
 Tested example: `examples/omp-tasks/` (cutoff, sizes that are not powers of two, task count).
 

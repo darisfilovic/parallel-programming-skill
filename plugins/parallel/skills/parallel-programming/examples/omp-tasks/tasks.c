@@ -1,7 +1,8 @@
 /* Recursive pairwise sum with OpenMP tasks and a cutoff.
  *
  * A task is worth creating only if it does much more work than the runtime spends on it (roughly a
- * microsecond), so ranges of up to CUTOFF elements are summed serially. The tree depends only on n
+ * microsecond), so ranges of up to CUTOFF elements, some 30 us of work, go to a plain serial function.
+ * A final clause alone is not enough: the runtime still handles every task below the cutoff. The tree depends only on n
  * and CUTOFF, not on the threads, so the result has the same bits for every thread count.
  *
  * Usage: tasks [N]  (default 2^24). Exit 0 ok, 1 wrong result or task count, 2 bad arguments, 3
@@ -14,7 +15,7 @@
 #include <string.h>
 #include <time.h>
 
-#define CUTOFF 4096
+#define CUTOFF 65536
 #define MAX_N (1L << 28)
 
 static double now(void)

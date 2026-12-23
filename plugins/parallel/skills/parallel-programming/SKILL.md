@@ -51,7 +51,8 @@ from a model or a measurement, never from intuition.
   the use of a `reduction` result.
 - Initialize arrays in parallel with the schedule of the compute loop, and bind threads with
   `OMP_PLACES=cores OMP_PROC_BIND=close` or `spread` (`OMP_CPU_BIND` does not exist).
-- Tasks need a serial cutoff worth 10 us or more: `final(n <= CUTOFF)`, not the reverse.
+- Tasks need a cutoff: call a plain serial function for pieces under 10 us or more of work. A
+  `final` clause does not replace it.
 - Trust ThreadSanitizer on OpenMP code only with clang and Archer active. With gcc's libgomp it
   reports races in correct code.
 - `#pragma omp simd` is an unchecked promise. Find the dependence first: `reduction` for sums,
