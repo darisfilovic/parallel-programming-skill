@@ -61,7 +61,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   task-based sum. Five eval cases and a negative case for Python threads. Two cases ask for
   a program that is built and run, which the eval sandbox does not always allow. NUMA effects are
   described but were not measured. The reference also separates first touch from page faults in a
-  timed loop, and shows that `masked` costs the same as a thread number test.
+  timed loop, and compares `masked` with a thread number test for gcc and clang.
 - Race checks of the OpenMP examples with ThreadSanitizer and Archer. They are skipped with a
   message where clang, libomp or Archer is missing; CI installs and requires them.
 

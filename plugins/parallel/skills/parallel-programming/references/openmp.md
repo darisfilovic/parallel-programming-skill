@@ -82,8 +82,9 @@ Tested examples: `examples/omp-scope/` (every row of the table), `examples/omp-s
 - A pointer swap between sweeps needs a barrier **on both sides**. The end of `omp for` gives the
   first. `omp single` gives the second; `if (id == 0)` and `masked` do not. The bug hides behind
   long loops: measured on a small grid, every run was wrong.
-- `masked` is not slower than `if (omp_get_thread_num() == 0)`: gcc 16 makes the same machine code
-  for both. Neither has a barrier. Use the test when the compiler lacks `masked`, not for speed.
+- `masked` and `if (omp_get_thread_num() == 0)` do the same job, and neither has a barrier. gcc 16
+  makes the same code for both; clang 18 calls its runtime for `masked`: 3 to 5 ns per encounter
+  against 2 ns (measured). Choose for speed only in an innermost loop, and there move it out.
 - `critical` without a name is one global lock for the whole program. Give each a name.
 
 ## Schedules
