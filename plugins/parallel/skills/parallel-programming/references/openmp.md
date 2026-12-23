@@ -138,6 +138,11 @@ counters side by side: 2.2 ns per increment; padded to a line: 0.2 ns (measured)
 - Linux places a page on the NUMA node of the thread that first writes it, not where `malloc` is
   called. Initialize with the same `schedule(static)` and the same bounds as the compute loops.
   `calloc` does not help: large blocks stay untouched until the first write.
+- First touch and page faults are two effects. Initialize **every** array, the output too, before the
+  timer starts. In a vector add `c = a + b` with 1.9 GB in total and an untouched `c`, the first pass
+  took 63 to 69 ms and later passes 46 to 49 ms; with `c` touched every pass took 46 to 48 ms
+  (measured, one node). There, serial and parallel initialization of `a` and `b` gave the same
+  later passes, so a gain on one node is not a NUMA gain.
 - `schedule(dynamic)` in the compute loop destroys the match between threads and pages.
 - Threads must stay where their pages are:
 
