@@ -82,6 +82,9 @@ Tested examples: `examples/omp-scope/` (every row of the table), `examples/omp-s
 - A pointer swap between sweeps needs a barrier **on both sides**. The end of `omp for` gives the
   first. `omp single` gives the second; `if (id == 0)` and `masked` do not. The bug hides behind
   long loops: measured on a small grid, every run was wrong.
+- `masked` and `if (omp_get_thread_num() == 0)` do the same job, and neither has a barrier. gcc 16
+  makes the same code for both; clang 18 calls its runtime for `masked`: 3 to 5 ns per encounter
+  against 2 ns (measured). Choose for speed only in an innermost loop, and there move it out.
 - `critical` without a name is one global lock for the whole program. Give each a name.
 
 ## Schedules
@@ -136,6 +139,11 @@ counters side by side: 2.2 ns per increment; padded to a line: 0.2 ns (measured)
 - Linux places a page on the NUMA node of the thread that first writes it, not where `malloc` is
   called. Initialize with the same `schedule(static)` and the same bounds as the compute loops.
   `calloc` does not help: large blocks stay untouched until the first write.
+- First touch and page faults are two effects. Initialize **every** array, the output too, before the
+  timer starts. In a vector add `c = a + b` with 1.9 GB in total and an untouched `c`, the first pass
+  took 63 to 69 ms and later passes 46 to 49 ms; with `c` touched every pass took 46 to 48 ms
+  (measured, one node). There, serial and parallel initialization of `a` and `b` gave the same
+  later passes, so a gain on one node is not a NUMA gain.
 - `schedule(dynamic)` in the compute loop destroys the match between threads and pages.
 - Threads must stay where their pages are:
 
