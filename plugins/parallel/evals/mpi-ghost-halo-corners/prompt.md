@@ -2,6 +2,7 @@
 description: Finds the wrong send offset for halo widths above 1 and the missing order between the two exchange phases for corner cells. The C code is adapted from the book's companion code (Apache-2.0, see NOTICE).
 tags: [ch08, mpi, ghost-cells, datatypes]
 max_turns: 10
+timeout_seconds: 600
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
