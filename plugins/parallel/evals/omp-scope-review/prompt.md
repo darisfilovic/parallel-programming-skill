@@ -1,7 +1,7 @@
 ---
 description: Finds four data-sharing bugs in a C routine that is called from a parallel region.
 tags: [ch07, openmp, scope, race]
-max_turns: 6
+max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

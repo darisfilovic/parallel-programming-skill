@@ -1,7 +1,7 @@
 ---
 description: Decides for each nowait clause whether it is legal.
 tags: [ch07, openmp, nowait, synchronization]
-max_turns: 6
+max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 

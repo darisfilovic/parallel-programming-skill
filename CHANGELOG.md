@@ -58,8 +58,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   construct costs, false sharing, first touch and binding, high-level OpenMP, tasks and finding
   races, with the mistakes in the book's code. Four tested examples: data scope in C and Fortran,
   a stencil from loop-level to high-level OpenMP, a split stencil called by a whole team, and a
-  task-based sum. Five eval cases, two of which build and run code, and a negative case for Python
-  threads. NUMA effects are described but were not measured.
+  task-based sum. Five eval cases and a negative case for Python threads. Two cases ask for
+  a program that is built and run, which the eval sandbox does not always allow. NUMA effects are
+  described but were not measured.
 - Race checks of the OpenMP examples with ThreadSanitizer and Archer. They are skipped with a
   message where clang, libomp or Archer is missing; CI installs and requires them.
 

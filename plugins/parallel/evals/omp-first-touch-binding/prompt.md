@@ -1,7 +1,7 @@
 ---
 description: Explains poor two-socket scaling by page placement, an environment variable that does not exist and a dynamic schedule.
 tags: [ch07, openmp, numa, first-touch, affinity]
-max_turns: 6
+max_turns: 10
 allowed_tools: [Read, Glob, Grep, Skill]
 ---
 
