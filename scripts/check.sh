@@ -153,7 +153,7 @@ if ((${#failures[@]})); then
   exit 1
 fi
 if [[ -s "$examples_build/skipped.txt" ]]; then
-  echo "check.sh: all checks passed, but these did not run here (CI runs them):"
+  echo "check.sh: all checks passed, but these did not run here:"
   cat "$examples_build/skipped.txt"
 else
   echo "check.sh: all checks passed"

@@ -14,7 +14,7 @@ test: $(SUBDIRS) simd-clang omp-clang
 # BUILD_ROOT (optional, absolute) puts each example's build in its own subdirectory there,
 # so a run can start from an empty directory.
 $(SUBDIRS):
-	$(MAKE) -C $@ test $(if $(BUILD_ROOT),BUILD=$(BUILD_ROOT)/$@)
+	$(MAKE) -C $@ test $(if $(BUILD_ROOT),BUILD=$(BUILD_ROOT)/$@ SKIP_LOG=$(BUILD_ROOT)/skipped.txt)
 
 # scripts/check.sh repeats the skipped tests at the end, so that they are not lost in the output.
 NOTE_SKIP = $(if $(BUILD_ROOT),| tee -a $(BUILD_ROOT)/skipped.txt)
