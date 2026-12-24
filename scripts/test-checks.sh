@@ -476,6 +476,8 @@ eval_fixture 'type: tool_used\ntool: Skill\ninput_match: "parallel-programming"\
 expect 0 "eval-regex: non-regex graders need no samples" erc
 eval_fixture 'type: tool_used\ntool: Skill\ninput_match: "parallel-programming"\nweight: 2' '{"c1/r": {"pass": ["x"], "fail": ["y"]}}'
 expect 1 "eval-regex: samples for a non-regex grader are caught" erc
+eval_fixture 'type: llm\nfocus: { source: file, path: src/hist.c }' '{}'
+expect 0 "eval-regex: an llm grader may focus on a file" erc
 
 # Violations (exit 1)
 eval_fixture "$regex_word" '{"c1/r": {"pass": ["a foo"], "fail": ["foo"]}}'
@@ -534,6 +536,9 @@ for fm in \
   'type: regex\npattern: "foo"\ntype: llm' \
   'type: regex\npattern: "a---b"' \
   'type: regex\npattern: "\\d+"' \
+  'type: regex\npattern: "foo"\nfocus: { source: file, path: a.c }' \
+  'type: llm\nfocus: { source: file, path: a.c, x: 1 }' \
+  'type: llm\nweight: { source: file, path: a.c }' \
   'type: regex\n- pattern foo'; do
   eval_fixture "$fm" "$good"
   expect 2 "eval-regex: ambiguous frontmatter fails closed: $fm" erc
