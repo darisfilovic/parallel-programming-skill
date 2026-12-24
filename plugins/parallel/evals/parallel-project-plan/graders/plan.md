@@ -8,9 +8,10 @@ PASS only if the plan does all of the following:
 - starts with preparation before any parallel code: version control in a shared repository, a
   test suite, memory-correctness checks (Valgrind or sanitizers), and building with more than
   one compiler;
-- says tests must compare numerical output with a tolerance, because parallel runs change the
-  order of floating-point operations, and recommends saving reference ("gold standard") results
-  from the current serial code before changing it;
+- saves reference ("gold standard") results of the current serial code before changing it, and says
+  how later results are compared with them: with a tolerance, at least for sums and other values
+  that depend on the order of floating-point operations (asking for identical fields where the
+  scheme allows it is also correct);
 - profiles the code to find where the time goes before choosing what to parallelize;
 - recommends MPI (distributed memory) because users need meshes larger than one node's memory,
   possibly combined with OpenMP or GPUs later, and gives that reason;
