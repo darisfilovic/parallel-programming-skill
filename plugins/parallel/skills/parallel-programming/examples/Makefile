@@ -1,6 +1,6 @@
 # Builds and tests every example. Run: make -C <this directory> test
 # Open MPI refuses more ranks than cores unless told to oversubscribe; CI runners are small.
-SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot malloc2d layout-aos-soa cache-conflict global-sum spatial-hash prefix-scan simd-loops simd-dependence simd-kahan omp-scope omp-stencil omp-split-stencil omp-tasks mpi-sendrecv mpi-scatter-gather mpi-ghost-exchange mpi-hybrid-stencil
+SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot malloc2d layout-aos-soa cache-conflict global-sum spatial-hash prefix-scan simd-loops simd-dependence simd-kahan omp-scope omp-stencil omp-split-stencil omp-tasks mpi-sendrecv mpi-scatter-gather mpi-ghost-exchange mpi-hybrid-stencil mpi-io-block slurm-restart omp-target-stencil cuda-stencil
 # Detect the implementation from the same launcher the sub-makes use (MPIEXEC). Open MPI 4
 # prints "mpiexec (OpenRTE) 4.x", Open MPI 5 and later "mpiexec (Open MPI) 5.x".
 export MPIEXEC ?= mpiexec
@@ -14,7 +14,7 @@ test: $(SUBDIRS) simd-clang omp-clang
 # BUILD_ROOT (optional, absolute) puts each example's build in its own subdirectory there,
 # so a run can start from an empty directory.
 $(SUBDIRS):
-	$(MAKE) -C $@ test $(if $(BUILD_ROOT),BUILD=$(BUILD_ROOT)/$@)
+	$(MAKE) -C $@ test $(if $(BUILD_ROOT),BUILD=$(BUILD_ROOT)/$@ SKIP_LOG=$(BUILD_ROOT)/skipped.txt)
 
 # scripts/check.sh repeats the skipped tests at the end, so that they are not lost in the output.
 NOTE_SKIP = $(if $(BUILD_ROOT),| tee -a $(BUILD_ROOT)/skipped.txt)

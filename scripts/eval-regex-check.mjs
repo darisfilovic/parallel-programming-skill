@@ -35,6 +35,8 @@ const GRADER_TYPES = new Set(["regex", "tool_used", "tool_order", "file_exists",
 const SKIPPED_DIRS = new Set([".git", ".claude", "node_modules", "results", "mocks"]);
 // Unquoted frontmatter values must be plain words, so YAML and this parser read them alike.
 const PLAIN_VALUE = /^[A-Za-z0-9_][A-Za-z0-9_.:/-]*$/;
+// The one flow map in use: an llm grader that judges a file of the workspace.
+const FOCUS_VALUE = /^\{ source: file, path: [A-Za-z0-9_][A-Za-z0-9_./-]* \}$/;
 
 class ScanError extends Error {}
 
@@ -71,6 +73,8 @@ function frontmatter(text, file) {
       }
     } else if (PLAIN_VALUE.test(raw)) {
       value = raw;
+    } else if (key === "focus" && FOCUS_VALUE.test(raw)) {
+      value = raw;
     } else {
       fail2(`${file}: value of ${key} must be a plain word or a double-quoted string`);
     }
@@ -78,6 +82,10 @@ function frontmatter(text, file) {
   }
   if (Object.hasOwn(fields, "pattern") && !/^pattern: "/m.test(m[1])) {
     fail2(`${file}: pattern must be a double-quoted string`);
+  }
+  // This check grades answer text only, so a regex on a file would be tested on the wrong input.
+  if (Object.hasOwn(fields, "focus") && fields.type !== "llm") {
+    fail2(`${file}: focus is supported for llm graders only`);
   }
   return fields;
 }

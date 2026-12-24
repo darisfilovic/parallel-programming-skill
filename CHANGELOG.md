@@ -68,8 +68,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   exchanges with a shim that exposes hidden deadlocks, uneven scatter and gather, 2D and 3D ghost
   cells of any width, and a hybrid stencil with overlapped communication. They were run with Open
   MPI 4.1 and 6.0 and with MPICH 4.2. Five eval cases.
+- Material from chapters 9 to 13, 15 and 16: references on GPU design (when a port pays off, limits,
+  data movement, several GPUs, profiling), GPU programming (OpenMP target, OpenACC, CUDA, HIP,
+  OpenCL, SYCL, Kokkos, RAJA), Slurm jobs with checkpoints, and parallel files (MPI-IO, HDF5,
+  Lustre). Four tested examples: a CUDA and an OpenMP target stencil, both run on an NVIDIA GPU, a
+  Slurm job that stops on a signal and requeues itself, and collective MPI-IO of a block array. The
+  HIP, OpenACC, OpenCL, SYCL, Kokkos, RAJA and HDF5 sections come from documentation, not from runs.
+- Six behavior evals in which Claude changes real code, and a negative case for PyTorch.
 - Race checks of the OpenMP examples with ThreadSanitizer and Archer. They are skipped with a
   message where clang, libomp or Archer is missing; CI installs and requires them.
+
+### Changed
+
+- `SKILL.md` is now a method: understand, prepare, measure, design, implement, prove and report, with
+  rules against invented numbers and APIs, checks per kind of change, and a list of traps. Detailed
+  rules moved to the references, the notes on the book to `references/book-changes.md`.
 
 ### Fixed
 

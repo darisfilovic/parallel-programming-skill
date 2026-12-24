@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: do-fast-math-request
+context:
+  scaffold_script: fixture.sh
