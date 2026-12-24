@@ -145,8 +145,11 @@ not run.
 Short, for a reader who will act on it. Include what applies:
 
 1. What changed, and problems found in the existing code, also those you left alone.
-2. Before and after, both measured: problem size, thread and rank count, number of runs, the serial
+2. For a new project, a port or a rewrite, the design in numbers for the real problem size, not only
+   for the test size: memory, estimated run time and what limits it, how the data is split and why.
+   Repeat it here: the user may not have read earlier messages, and does not look for it in a file.
+3. Before and after, both measured: problem size, thread and rank count, number of runs, the serial
    part of the gain apart from the parallel part.
-3. What limits it now, and the one next step worth taking.
-4. How the results were checked, against what, with which tolerance.
-5. What is untested or assumed, and the exact command to run it, with binding.
+4. What limits it now, and the one next step worth taking.
+5. How the results were checked, against what, with which tolerance.
+6. What is untested or assumed, and the exact command to run it, with binding.
