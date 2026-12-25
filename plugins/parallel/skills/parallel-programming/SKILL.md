@@ -46,8 +46,9 @@ them.
    request is to make it faster, temporal blocking is part of the job, not a next step: adapt
    `examples/omp-temporal-blocking`, and keep the plain sweeps as the reference and as an option.
    Time both at 1, 4 and all threads: the table shows what limited the plain sweeps and what limits
-   the new version, and the report must say both. In a first version of a new project, plain sweeps
-   may come first.
+   the new version, and the report must say both. In a new project, get the plain sweeps right first.
+   Then, if your estimate for the full run is more than a few minutes, add blocking before you
+   report (under MPI with a halo of `depth` rows, exchanged once per `depth` steps).
 6. **Prove it.** Run it, do not only compile it:
    - same result as the reference, within a stated tolerance, at 1, 2 and N threads or ranks, and at
      a count that does not divide the size;
