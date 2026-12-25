@@ -44,8 +44,10 @@ them.
    tested example from `examples/` when one fits. A stencil with many time steps on a grid larger
    than the cache is limited by memory bandwidth, so threads alone stop helping early. When the
    request is to make it faster, temporal blocking is part of the job, not a next step: adapt
-   `examples/omp-temporal-blocking`, measure it against the plain sweeps, and keep those as the
-   reference and as an option. In a first version of a new project, plain sweeps may come first.
+   `examples/omp-temporal-blocking`, and keep the plain sweeps as the reference and as an option.
+   Time both at 1, 4 and all threads: the table shows what limited the plain sweeps and what limits
+   the new version, and the report must say both. In a first version of a new project, plain sweeps
+   may come first.
 6. **Prove it.** Run it, do not only compile it:
    - same result as the reference, within a stated tolerance, at 1, 2 and N threads or ranks, and at
      a count that does not divide the size;
