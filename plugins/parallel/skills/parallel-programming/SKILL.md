@@ -54,10 +54,11 @@ them.
      a count that does not divide the size;
    - race, memory and deadlock checks that fit the change (table below);
    - time again, same size, several runs, and compare with the estimate. Explain a large difference.
-   - keep the timing short. Never run a series on a problem of many gigabytes: start-up and
-     initialization cost more than the timed loop. Tune and fill the table on a grid about 5 times
-     the last-level cache, with few steps; the limits are the same. Then run the full size once per
-     version, with few steps. Write all files and a first report before any longer tuning.
+   - limit the timing: one table per version, on a grid about 5 times the last-level cache, few
+     steps, each command under `timeout 120`. Then the full size once per version, with few steps.
+     Do not search for the best tile, schedule or rank mix: depth 16 with tiles of 64 x 256 doubles
+     is a good start, two other settings are enough, and `make bench` is there for the user. A
+     finished report with a good setting is worth more than the best setting without a report.
 7. **Report.** See the last section.
 
 ## Never invent
