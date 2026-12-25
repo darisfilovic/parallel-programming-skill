@@ -41,14 +41,20 @@ them.
    report, and propose what will.
 5. **Implement in small steps.** Serial fixes first (flags, loop order, layout, needless copies),
    then SIMD, threads, ranks, GPU. Build and compare with the reference after each step. Adapt a
-   tested example from `examples/` when one fits. A stencil with many time steps on a grid larger
-   than the cache is limited by memory bandwidth, so threads alone stop helping early. When the
-   request is to make it faster, temporal blocking is part of the job, not a next step: adapt
-   `examples/omp-temporal-blocking`, and keep the plain sweeps as the reference and as an option.
-   Time both at 1, 4 and all threads: the table shows what limited the plain sweeps and what limits
-   the new version, and the report must say both. In a new project, get the plain sweeps right first.
-   Then, if your estimate for the full run is more than a few minutes, add blocking before you
-   report (under MPI with a halo of `depth` rows, exchanged once per `depth` steps).
+   tested example from `examples/` when one fits.
+
+   A stencil with many time steps on a grid larger than the cache is limited by memory bandwidth, so
+   threads alone stop helping early. The remedy is temporal blocking
+   (`examples/omp-temporal-blocking`; under MPI with a halo of `depth` rows, exchanged once per
+   `depth` steps):
+   - **The user asks for more speed:** always build it, however short the run already is. It is part
+     of the job, not a next step.
+   - **New project:** get the plain sweeps right first. Build it before you report if your estimate
+     for the full run is more than a few minutes.
+
+   Keep the plain sweeps as the reference and as an option. Time both at 1, 4 and all threads: the
+   table shows what limited the plain sweeps and what limits the new version, and the report must
+   say both.
 6. **Prove it.** Run it, do not only compile it:
    - same result as the reference, within a stated tolerance, at 1, 2 and N threads or ranks, and at
      a count that does not divide the size;
