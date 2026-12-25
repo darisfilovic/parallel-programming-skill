@@ -42,9 +42,10 @@ them.
 5. **Implement in small steps.** Serial fixes first (flags, loop order, layout, needless copies),
    then SIMD, threads, ranks, GPU. Build and compare with the reference after each step. Adapt a
    tested example from `examples/` when one fits. A stencil with many time steps on a grid larger
-   than the cache is limited by memory bandwidth: when speed or a long run is the goal, do not stop
-   at plain sweeps. Add temporal blocking (`examples/omp-temporal-blocking`) as its own step, and
-   keep the plain version as the reference and as an option.
+   than the cache is limited by memory bandwidth, so threads alone stop helping early. When the
+   request is to make it faster, temporal blocking is part of the job, not a next step: adapt
+   `examples/omp-temporal-blocking`, measure it against the plain sweeps, and keep those as the
+   reference and as an option. In a first version of a new project, plain sweeps may come first.
 6. **Prove it.** Run it, do not only compile it:
    - same result as the reference, within a stated tolerance, at 1, 2 and N threads or ranks, and at
      a count that does not divide the size;
@@ -162,6 +163,7 @@ Short, for a reader who will act on it. Include what applies:
 3. Before and after, both measured: problem size, thread and rank count, number of runs, the serial
    part of the gain apart from the parallel part.
 4. What limits it now, with the evidence (for example, the time stops falling at 4 threads because
-   memory bandwidth is used up), and the one next step worth taking.
+   memory bandwidth is used up), and the one next step worth taking. If the request was speed, and
+   that step has a tested example here, take it before reporting, or report what stopped you.
 5. How the results were checked, against what, with which tolerance.
 6. What is untested or assumed, and the exact command to run it, with binding.
