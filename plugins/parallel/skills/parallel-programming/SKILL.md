@@ -15,8 +15,10 @@ Scale it to the task. A one-line change needs steps 1, 5 and 6; a new project or
 them.
 
 1. **Understand.** Read the code around the change, the build files and the tests. Find out the real
-   problem size, the machine and the goal. Look for the traps below in the code you touch, and
-   report what you find: a wrong result that nobody noticed matters more than the requested feature.
+   problem size, the machine and the goal. Go through the list of traps below against the whole
+   file, not only the lines you change, and name every hit in the final report, also when you leave
+   it alone: a wrong result or a wrong timer that nobody noticed matters more than the requested
+   feature.
 2. **Prepare.** Save the output and time of the original program before changing anything. You need
    both later. The project needs, before any parallel code: version control, tests that compare with
    a saved reference within a tolerance (parallel runs add in another order), memory checks,
@@ -34,8 +36,9 @@ them.
    - the model (OpenMP, MPI, hybrid, GPU), with the reason, and the expected speedup with its limit.
 
    Compare the request with the best simple alternative, in numbers: for a GPU port, the same loop
-   with threads and SIMD on all CPU cores. If the request does not win, say so before anything else,
-   also in the final report, and propose what will.
+   with threads and SIMD on all CPU cores. Measure that alternative before writing the port; it
+   takes two pragmas. If the request does not win, say so before anything else, also in the final
+   report, and propose what will.
 5. **Implement in small steps.** Serial fixes first (flags, loop order, layout, needless copies),
    then SIMD, threads, ranks, GPU. Build and compare with the reference after each step. Adapt a
    tested example from `examples/` when one fits. A stencil with many time steps on a grid larger
