@@ -53,6 +53,9 @@ them.
      a count that does not divide the size;
    - race, memory and deadlock checks that fit the change (table below);
    - time again, same size, several runs, and compare with the estimate. Explain a large difference.
+   - keep the timing short: runs x time per run, estimated before you start, about two minutes for a
+     whole series. For a long simulation use few steps, tune on one setting at a time, and do the
+     full-size check once at the end. Write the files and a first report before any longer tuning.
 7. **Report.** See the last section.
 
 ## Never invent
