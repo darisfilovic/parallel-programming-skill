@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: The method of an HPC engineer for parallel and high-performance code in C, C++ and Fortran. Use when designing, writing, parallelizing, porting, speeding up, timing, testing or debugging such code with OpenMP, MPI, SIMD or GPUs (CUDA, HIP, OpenACC, OpenMP target, OpenCL, SYCL, Kokkos), also when the user only asks for a small change to it. Covers races, deadlocks, ghost cells, thread and rank binding, data layout and cache misses, vectorization, global sums that change with the thread or rank count, prefix sums, spatial hashing, estimates of speedup, bandwidth, memory, energy and message time, roofline models, STREAM, profiling (perf, Callgrind, likwid, Nsight), Slurm batch scripts, checkpoint and restart, parallel files (MPI-IO, HDF5, Lustre), memory errors (Valgrind, sanitizers), and Makefile or CMake/CTest builds and tests for them.
+description: Load this first, before reading or editing the code, for every task on C, C++ or Fortran code that uses OpenMP, MPI, SIMD or a GPU (CUDA, HIP, OpenACC, OpenMP target, OpenCL, SYCL, Kokkos), or that must run faster, be timed, or be parallelized or ported. Also for small requests on such code, like a new option, a larger problem size, a compiler flag or a failing test, because they often hide a race, a deadlock or a wrong timer. The method of an HPC engineer. Covers ghost cells, thread and rank binding, data layout, cache misses, vectorization, global sums that change with the thread or rank count, prefix sums, spatial hashing, estimates of speedup, bandwidth, memory, energy and message time, roofline, STREAM, profiling (perf, Callgrind, likwid, Nsight), Slurm scripts, checkpoint and restart, parallel files (MPI-IO, HDF5, Lustre), memory errors (Valgrind, sanitizers), and Makefile or CMake/CTest builds and tests for them.
 ---
 
 # Parallel programming
@@ -15,8 +15,10 @@ Scale it to the task. A one-line change needs steps 1, 5 and 6; a new project or
 them.
 
 1. **Understand.** Read the code around the change, the build files and the tests. Find out the real
-   problem size, the machine and the goal. Look for the traps below in the code you touch, and
-   report what you find: a wrong result that nobody noticed matters more than the requested feature.
+   problem size, the machine and the goal. Go through the list of traps below against the whole
+   file, not only the lines you change, and name every hit in the final report, also when you leave
+   it alone: a wrong result or a wrong timer that nobody noticed matters more than the requested
+   feature.
 2. **Prepare.** Save the output and time of the original program before changing anything. You need
    both later. The project needs, before any parallel code: version control, tests that compare with
    a saved reference within a tolerance (parallel runs add in another order), memory checks,
@@ -33,15 +35,30 @@ them.
      borders;
    - the model (OpenMP, MPI, hybrid, GPU), with the reason, and the expected speedup with its limit.
 
-   If the numbers say that the request will not pay off, say so first and propose what will.
+   Compare the request with the best simple alternative, in numbers: for a GPU port, the same loop
+   with threads and SIMD on all CPU cores. Measure that alternative before writing the port; it
+   takes two pragmas. If the request does not win, say so before anything else, also in the final
+   report, and propose what will.
 5. **Implement in small steps.** Serial fixes first (flags, loop order, layout, needless copies),
    then SIMD, threads, ranks, GPU. Build and compare with the reference after each step. Adapt a
-   tested example from `examples/` when one fits.
+   tested example from `examples/` when one fits. A stencil with many time steps on a grid larger
+   than the cache is limited by memory bandwidth, so threads alone stop helping early. When the
+   request is to make it faster, temporal blocking is part of the job, not a next step: adapt
+   `examples/omp-temporal-blocking`, and keep the plain sweeps as the reference and as an option.
+   Time both at 1, 4 and all threads: the table shows what limited the plain sweeps and what limits
+   the new version, and the report must say both. In a new project, get the plain sweeps right first.
+   Then, if your estimate for the full run is more than a few minutes, add blocking before you
+   report (under MPI with a halo of `depth` rows, exchanged once per `depth` steps).
 6. **Prove it.** Run it, do not only compile it:
    - same result as the reference, within a stated tolerance, at 1, 2 and N threads or ranks, and at
      a count that does not divide the size;
    - race, memory and deadlock checks that fit the change (table below);
    - time again, same size, several runs, and compare with the estimate. Explain a large difference.
+   - limit the timing: one table per version, on a grid about 5 times the last-level cache, few
+     steps, each command under `timeout 120`. Then the full size once per version, with few steps.
+     Do not search for the best tile, schedule or rank mix: depth 16 with tiles of 64 x 256 doubles
+     is a good start, two other settings are enough, and `make bench` is there for the user. A
+     finished report with a good setting is worth more than the best setting without a report.
 7. **Report.** See the last section.
 
 ## Never invent
@@ -105,7 +122,7 @@ Read the file for the task before writing the code. Read only what the task need
 | File | Read it for |
 | --- | --- |
 | `references/performance-models.md` | Amdahl, Gustafson, strong and weak scaling, theoretical peak, memory per rank, energy, fair speedup claims, byte-counting models, compressed sparse layouts, ECM, network messages |
-| `references/performance-limits.md` | memory bandwidth, STREAM, arithmetic intensity, roofline, machine balance |
+| `references/performance-limits.md` | memory bandwidth, STREAM, arithmetic intensity, roofline, machine balance, temporal blocking |
 | `references/data-layout.md` | multidimensional arrays, C/Fortran interop, AoS, SoA, AoSoA, cache lines, three Cs, padding, streaming stores, gathers |
 | `references/vectorization.md` | why a loop stays scalar, compiler reports, `omp simd` clauses, flags, 512-bit defaults, multiversioning, intrinsics |
 | `references/openmp.md` | data scope, barriers and `nowait`, schedules, construct costs, false sharing, first touch and binding, high-level OpenMP, tasks, finding races |
@@ -135,7 +152,7 @@ not run.
 | Data layout | `malloc2d`, `layout-aos-soa`, `cache-conflict` |
 | Algorithms | `global-sum`, `spatial-hash`, `prefix-scan` |
 | SIMD | `simd-loops`, `simd-dependence`, `simd-kahan` (its AVX-512 path was not run) |
-| OpenMP | `omp-scope`, `omp-stencil`, `omp-split-stencil`, `omp-tasks` |
+| OpenMP | `omp-scope`, `omp-stencil`, `omp-split-stencil`, `omp-temporal-blocking`, `omp-tasks` |
 | MPI | `mpi-reduce`, `mpi-sendrecv`, `mpi-scatter-gather`, `mpi-ghost-exchange`, `mpi-hybrid-stencil` |
 | GPU | `cuda-stencil`, `omp-target-stencil` |
 | Jobs, files | `slurm-restart`, `mpi-io-block` |
@@ -144,12 +161,17 @@ not run.
 
 Short, for a reader who will act on it. Include what applies:
 
-1. What changed, and problems found in the existing code, also those you left alone.
+1. What changed, and problems found in the existing code, also those you left alone. If the request
+   does not pay off, that comes first, with both numbers next to each other.
 2. For a new project, a port or a rewrite, the design in numbers for the real problem size, not only
    for the test size: memory, estimated run time and what limits it, how the data is split and why.
+   Naming the split is not enough: give the reason, such as "blocks of rows, because rows are
+   contiguous and each rank has only two neighbors", and say when another split would win.
    Repeat it here: the user may not have read earlier messages, and does not look for it in a file.
 3. Before and after, both measured: problem size, thread and rank count, number of runs, the serial
    part of the gain apart from the parallel part.
-4. What limits it now, and the one next step worth taking.
+4. What limits it now, with the evidence (for example, the time stops falling at 4 threads because
+   memory bandwidth is used up), and the one next step worth taking. If the request was speed, and
+   that step has a tested example here, take it before reporting, or report what stopped you.
 5. How the results were checked, against what, with which tolerance.
 6. What is untested or assumed, and the exact command to run it, with binding.

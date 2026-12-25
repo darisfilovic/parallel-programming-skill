@@ -77,9 +77,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Six behavior evals in which Claude changes real code, and a negative case for PyTorch.
 - Race checks of the OpenMP examples with ThreadSanitizer and Archer. They are skipped with a
   message where clang, libomp or Archer is missing; CI installs and requires them.
+- Temporal blocking: a section in the performance limits reference and a tested example with
+  overlapped tiles.
 
 ### Changed
 
+- The skill's description asks for it to be loaded first, also for small requests on parallel code.
+- The skill compares a request with the best CPU alternative and leads with the result, gives the
+  reason for the split of the data, builds temporal blocking when a stencil limited by bandwidth must
+  be faster, and limits the time spent on tuning.
+- The design case of the evals scores memory, time and split separately.
 - `SKILL.md` is now a method: understand, prepare, measure, design, implement, prove and report, with
   rules against invented numbers and APIs, checks per kind of change, and a list of traps. Detailed
   rules moved to the references, the notes on the book to `references/book-changes.md`.
