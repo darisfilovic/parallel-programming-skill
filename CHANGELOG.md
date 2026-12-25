@@ -16,6 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   reduction, Valgrind and AddressSanitizer checks, and tolerance-based MPI tests with CMake
   and CTest. `scripts/check.sh` and CI build and run them; CI installs Open MPI and Valgrind.
 - Plugin and marketplace manifests with a placeholder `parallel-programming` skill.
+- A plugin icon: four parallel lanes between a fork and a join.
 - Project infrastructure: license, notice, security policy, git hooks, local check script and CI.
 - Regression tests for the check scripts, including their failure modes.
 - `scripts/setup-dev.sh` to enable the git hooks in a fresh clone.
