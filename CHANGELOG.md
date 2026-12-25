@@ -82,6 +82,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The skill's description asks for it to be loaded first, also for small requests on parallel code.
 - The skill compares a request with the best CPU alternative and leads with the result, gives the
   reason for the split of the data, and adds temporal blocking to stencils limited by bandwidth.
 - The design case of the evals scores memory, time and split separately.
