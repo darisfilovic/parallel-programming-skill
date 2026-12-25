@@ -12,6 +12,7 @@ to check whether a measured rate is plausible. Peak FLOP rate is in
 - Arithmetic intensity
 - The roofline model
 - Machine balance and what to do in each region
+- Temporal blocking
 - GPUs
 - Where the book is outdated
 
@@ -119,14 +120,45 @@ meet. Typical CPU nodes have a balance of roughly 5 to 15 FLOP/byte against DRAM
 scientific kernels have intensities well below 1.
 
 - **I < balance, memory bound:** more FLOPs are free, fewer bytes are not. Fuse loops over the
-  same arrays, block for cache, use smaller types where accuracy allows (float instead of
-  double halves the bytes), use structure-of-arrays for vector loads, avoid write-allocate
-  with non-temporal stores, fix NUMA placement. Vectorizing or hand-writing FMAs does not help
-  a loop already at the bandwidth roof.
+  same arrays, block for cache (also over time steps, see below), use smaller types where
+  accuracy allows (float instead of double halves the bytes), use structure-of-arrays for
+  vector loads, avoid write-allocate with non-temporal stores, fix NUMA placement. Vectorizing
+  or hand-writing FMAs does not help a loop already at the bandwidth roof.
 - **I > balance, compute bound:** vectorize, use FMA, use all cores, avoid divides in inner
   loops, then consider a GPU.
 - **Far below both roofs:** latency, poor parallel efficiency, load imbalance or
   non-streaming access; profile before tuning.
+
+## Temporal blocking
+
+An iterative stencil on a grid larger than the last-level cache streams the whole grid through
+memory in every step. More threads stop helping after a few cores. Temporal blocking advances one
+cache-sized tile by several steps before moving on, so the grid goes through memory once per
+`depth` steps.
+
+- **Use it** when the sweep runs at the bandwidth roof, there are many steps, and nothing needs
+  the whole grid after each one. A residual, an output or a time step computed from the whole grid
+  limits the depth to the interval between them.
+- **Skip it** when the grid fits in cache, when the arithmetic is the limit, or when a few steps
+  are all there is. Measure plain sweeps against the triad rate first.
+- **Overlapped tiles** are the simplest correct form: copy a tile plus a border of `depth` cells
+  into a private buffer, advance it while the valid region shrinks by the stencil radius per step,
+  and write back only the tile. Tiles are independent, so threads need no further synchronization.
+- **Cost:** the borders are computed twice. For a tile of `a x b` cells and radius 1 the extra
+  work is about `depth x (1/a + 1/b)`: depth 16 on 128 x 512 tiles costs about 16 %.
+- **Size:** both buffers, border included, should fit in the private cache of a core (L2), and no
+  more than the thread's share of a shared one. Then try a few depths and tile sizes.
+- **Two arrays at the same offset within a 4096-byte page** can stall loads that follow stores on
+  x86 (4K aliasing). Shift one buffer by half a page.
+- **MPI:** the same idea with a halo of `depth` rows, exchanged once per `depth` steps: fewer
+  messages, the same bytes in rows, and corners are needed for a 2D split.
+- Diamond or wedge tiling avoids the double work, but the tiles depend on each other. Consider it
+  only after overlapped tiles have been measured.
+- Keep the plain sweep as the reference: with the same row kernel and `-ffp-contract=off` the
+  results are equal bit for bit.
+
+Tested example: `examples/omp-temporal-blocking/` (`make test`, and `make bench` to choose depth
+and tile size).
 
 ## GPUs
 
