@@ -54,9 +54,10 @@ them.
      a count that does not divide the size;
    - race, memory and deadlock checks that fit the change (table below);
    - time again, same size, several runs, and compare with the estimate. Explain a large difference.
-   - keep the timing short: runs x time per run, estimated before you start, about two minutes for a
-     whole series. For a long simulation use few steps, tune on one setting at a time, and do the
-     full-size check once at the end. Write the files and a first report before any longer tuning.
+   - keep the timing short. Never run a series on a problem of many gigabytes: start-up and
+     initialization cost more than the timed loop. Tune and fill the table on a grid about 5 times
+     the last-level cache, with few steps; the limits are the same. Then run the full size once per
+     version, with few steps. Write all files and a first report before any longer tuning.
 7. **Report.** See the last section.
 
 ## Never invent
