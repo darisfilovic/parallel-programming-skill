@@ -1,6 +1,6 @@
 # Builds and tests every example. Run: make -C <this directory> test
 # Open MPI refuses more ranks than cores unless told to oversubscribe; CI runners are small.
-SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot malloc2d layout-aos-soa cache-conflict global-sum spatial-hash prefix-scan simd-loops simd-dependence simd-kahan omp-scope omp-stencil omp-split-stencil omp-tasks mpi-sendrecv mpi-scatter-gather mpi-ghost-exchange mpi-hybrid-stencil mpi-io-block slurm-restart omp-target-stencil cuda-stencil
+SUBDIRS = wall-timer mpi-reduce memory-check ctest-tolerance triad-bandwidth roofline peak-memory callgrind-hotspot malloc2d layout-aos-soa cache-conflict global-sum spatial-hash prefix-scan simd-loops simd-dependence simd-kahan omp-scope omp-stencil omp-split-stencil omp-temporal-blocking omp-tasks mpi-sendrecv mpi-scatter-gather mpi-ghost-exchange mpi-hybrid-stencil mpi-io-block slurm-restart omp-target-stencil cuda-stencil
 # Detect the implementation from the same launcher the sub-makes use (MPIEXEC). Open MPI 4
 # prints "mpiexec (OpenRTE) 4.x", Open MPI 5 and later "mpiexec (Open MPI) 5.x".
 export MPIEXEC ?= mpiexec
@@ -29,7 +29,7 @@ simd-clang: $(SIMD_DIRS)
 
 # The second OpenMP runtime (libomp), and race checks with ThreadSanitizer and Archer. A race check
 # that vanishes silently is worse than none, so CI sets REQUIRE_ARCHER=1.
-OMP_DIRS = omp-stencil omp-split-stencil omp-tasks
+OMP_DIRS = omp-stencil omp-split-stencil omp-temporal-blocking omp-tasks
 include archer.mk
 omp-clang: $(OMP_DIRS)
 	@if test -f "$(ARCHER)"; then \
