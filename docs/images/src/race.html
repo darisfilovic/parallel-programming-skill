@@ -1,25 +1,11 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css">
-<style>body{width:1200px;height:480px;padding:44px 48px}
-.g{display:grid;grid-template-columns:500px 1fr;gap:28px;height:392px}
-.p{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px 28px}
-.k{font-size:15px;color:var(--mute);margin-bottom:14px}
-pre{font-size:16.5px;line-height:1.75;color:#D5DDF0}
-.x{background:#3A2030;color:#FFB4C0;display:inline-block;width:100%}
-.q{font-size:20px;line-height:1.45;font-weight:700;margin-bottom:22px}
-.r{font-size:18px;line-height:1.5;color:#D5DDF0}
-.n{display:flex;gap:44px;margin:24px 0 0}
-.n b{display:block;font-size:42px;font-weight:900;letter-spacing:-1px}.n span{font-size:15px;color:var(--mute)}
-hr{border:0;border-top:1px solid var(--line);margin:0 0 22px}</style>
-<div class="g"><div class="p"><div class="k m">hist.c, before</div><pre>clock_t start = clock();
-#pragma omp parallel for
-for (int i = 0; i &lt; n; i++) {
-    int b = (int)(x[i] * BINS);
-<span class="x">    count[b]++;</span>
-}
-double seconds =
-<span class="x">    (double)(clock() - start)</span>
-        / CLOCKS_PER_SEC;</pre></div>
-<div class="p"><div class="k">You ask</div><div class="q">Please add an optional third argument to hist.c that sets the number of bins.</div><hr>
-<div class="k">Claude with the plugin adds it, then also fixes and reports</div>
-<div class="r"><code>count[b]++</code> “was a data race, and I measured it losing counts.”<br><code>clock()</code> “adds CPU time across all threads, so the printed time was inflated.”</div>
-<div class="n"><div><b>266,965</b><span>of 1,000,000 values counted before, 16 threads</span></div><div><b style="color:var(--lime)">1,000,000</b><span>counted after, in all five runs checked</span></div></div></div></div>
+<style>html,body{background:#fff}body{width:1200px;height:600px;color:#000;padding:44px 48px}
+.q{font-size:22px;line-height:1.4}code{font-size:.95em}
+.b{position:absolute;left:0;width:1200px;height:148px}
+.f{height:148px;color:#fff;display:flex;align-items:center;padding-left:48px;white-space:nowrap}
+.x{font-size:92px}.t{position:absolute;font-size:23px}</style>
+<p class="q">You ask for one new option in <code>hist.c</code>.<br>Claude adds it, then finds <code>count[b]++</code> racing across 16 threads.</p>
+<p class="t" style="left:48px;top:140px">Before: 266,965 of 1,000,000 values counted</p>
+<div class="b" style="top:180px;background:#E4E4E4"><div class="f" style="width:26.6965%;background:var(--red);overflow:visible"></div><div class="x" style="position:absolute;left:360px;top:32px">733,035 lost</div></div>
+<p class="t" style="left:48px;top:370px">After: the total is right in all five runs checked</p>
+<div class="b" style="top:410px;background:#000"><div class="f"><div class="x">1,000,000</div></div></div>

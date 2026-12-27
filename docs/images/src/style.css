@@ -1,5 +1,8 @@
-:root{--ink:#0B1020;--panel:#121A30;--line:#26314F;--text:#F2F5FB;--mute:#9BA8C4;--lime:#C8F751;--mint:#4FE3A5;--blue:#2FA8E0}
+/* Archivo is open (SIL OFL) and not in the repository. See CONTRIBUTING.md. */
+@font-face{font-family:Archivo;src:url("Archivo.ttf");font-weight:100 900;font-stretch:62% 125%}
+:root{--red:#DB2B12;--black:#000;--white:#fff}
 *{box-sizing:border-box;margin:0}
-html{background:var(--ink)}
-body{zoom:2;background:var(--ink);color:var(--text);font-family:Lato,sans-serif;overflow:hidden;position:relative}
-code,pre,.m{font-family:"Fira Code",monospace;font-variant-ligatures:none}
+body{zoom:2;font-family:Archivo,sans-serif;overflow:hidden;position:relative}
+h1,h2,.x{font-weight:900;font-stretch:125%;letter-spacing:-.035em;line-height:.93}
+p{font-weight:650;line-height:1.35}
+code{font-family:"Fira Code",monospace;font-weight:600;font-variant-ligatures:none}

@@ -1,10 +1,8 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css">
-<style>body{width:1200px;height:424px;padding:40px 48px}
-.w{background:var(--panel);border:1px solid var(--line);border-radius:14px;height:344px;padding:22px 34px}
-.k{font-size:15px;color:var(--mute);padding-bottom:16px;border-bottom:1px solid var(--line);margin-bottom:20px}
-.l{font-size:17px;line-height:1.62;color:#C3CDE2;margin-bottom:15px;padding-left:22px;text-indent:-22px}.l b{color:var(--lime);font-weight:600}.h{font-size:19px;font-weight:700;color:var(--text);margin-bottom:16px}</style>
-<div class="w m"><div class="k">SKILL.md</div><div class="h">## Traps</div>
-<div class="l">- <b>Every rank sends first.</b> MPI_Send returns early only while the library buffers, so it works for small messages and hangs for real ones.</div>
-<div class="l">- <b>First touch.</b> A serial memset or calloc loop places all pages on one socket.</div>
-<div class="l">- <b>Silent fallback.</b> OpenMP target, OpenACC and SYCL code may run on the CPU without a message.</div>
-<div class="l">- <b>A GPU speedup against one CPU core</b> is not a speedup. Compare with all cores, vectorized.</div></div>
+<style>html,body{background:#000}body{width:1200px;height:620px;color:#fff;padding:26px 48px}
+.r{display:grid;grid-template-columns:600px 1fr;gap:44px;height:142px;align-items:center;border-bottom:5px solid #fff}.r:last-child{border:0}
+.x{font-size:41px;line-height:1}p{font-size:21px}</style>
+<div class="r"><div class="x">Every rank sends first.</div><p>MPI_Send returns early only while the library buffers, so it works for small messages and hangs for real ones.</p></div>
+<div class="r"><div class="x">Silent fallback.</div><p>OpenMP target, OpenACC and SYCL code may run on the CPU without a message.</p></div>
+<div class="r"><div class="x">Tiny tasks.</div><p>A task under about 10 us of work costs more than it gains: add a serial cutoff.</p></div>
+<div class="r"><div class="x">A GPU speedup against one CPU core</div><p>is not a speedup. Compare with all cores, vectorized.</p></div>
