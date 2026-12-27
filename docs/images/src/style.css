@@ -1,0 +1,5 @@
+:root{--ink:#0B1020;--panel:#121A30;--line:#26314F;--text:#F2F5FB;--mute:#9BA8C4;--lime:#C8F751;--mint:#4FE3A5;--blue:#2FA8E0}
+*{box-sizing:border-box;margin:0}
+html{background:var(--ink)}
+body{zoom:2;background:var(--ink);color:var(--text);font-family:Lato,sans-serif;overflow:hidden;position:relative}
+code,pre,.m{font-family:"Fira Code",monospace;font-variant-ligatures:none}
