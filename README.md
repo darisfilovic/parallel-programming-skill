@@ -1,26 +1,27 @@
-# parallel: an HPC engineer inside Claude Code
+# parallel
 
-![Parallel code that is right, then fast. A Claude Code plugin for C, C++ and Fortran with SIMD,
-OpenMP, MPI and GPUs.](docs/images/banner.png)
+![Fast and wrong is just wrong. parallel, a Claude Code plugin for C, C++ and Fortran: SIMD, OpenMP,
+MPI, GPU.](docs/images/banner.png)
 
 [![CI](https://github.com/darisfilovic/parallel-programming-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/darisfilovic/parallel-programming-skill/actions/workflows/ci.yml)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
 
-Your OpenMP loop compiles, runs and prints a number. With this plugin, Claude checks that the number
-is right, finds what limits the speed, fixes that, and shows you the time before and after.
+A data race rarely crashes. It prints a number, and the number is wrong.
 
-We think it is the best parallel programming skill you can give Claude Code today. Read on and judge.
+**parallel** makes Claude Code work like an HPC engineer: prove the result, find what limits the speed,
+fix that, then show the time before and after. We think it is the best parallel programming skill
+you can give Claude Code today.
 
-## Install in 30 seconds
+## Install it
 
-Inside Claude Code, run these two commands:
+Two commands inside Claude Code:
 
 ```text
 /plugin marketplace add darisfilovic/parallel-programming-skill
 /plugin install parallel@parallel-programming-skill
 ```
 
-Then ask for what you need in plain words:
+Then talk to it like a colleague:
 
 ```text
 This solver is too slow. Make it faster on this machine.
@@ -29,23 +30,23 @@ This solver is too slow. Make it faster on this machine.
 Claude loads the skill by itself when the task involves C, C++ or Fortran performance, threads, MPI
 or a GPU. To load it yourself, type `/parallel:parallel-programming`.
 
-## It finds the bug you did not ask about
+## You asked for an option. It found 733,035 lost values
 
-![A request to add an option to hist.c. Claude adds it, then also fixes a data race that counted only
-266,965 of 1,000,000 values, and a timer that added up the time of all threads.](docs/images/race.png)
+![Before: 266,965 of 1,000,000 values counted, 733,035 lost to a data race. After: 1,000,000, right in
+all five runs checked.](docs/images/race.png)
 
-This is shortened from a recorded test run. The program had a data race and a wrong timer, and the
-request mentioned neither.
+The request was one new argument for a histogram program. It said nothing about a bug. Claude added
+the argument, fixed the race, and replaced a timer that was adding up the time of all threads. The
+numbers come from a recorded test run.
 
-## It makes the program faster
+## Claude made it fast. The plugin made it 3 times faster again
 
-![Run time of the delivered heat solver. Without the plugin: 12 runs, median 185 ms. With the plugin:
-10 finished runs, median 60 ms.](docs/images/speed.png)
+![Run time of the delivered heat solver. Claude alone: 12 runs, median 185 ms. With parallel: 10 runs,
+median 60 ms.](docs/images/speed.png)
 
-Claude alone already took this solver from about 6.1 s to a median of 185 ms. With the plugin the
-median was 60 ms, **about 3 times faster again**. Plain loops stop at the limit of memory bandwidth.
-In 8 of the 10 runs the skill got Claude to add temporal blocking, so the grid passes through memory
-far less often.
+More threads stop helping once memory is the limit. In 8 of the 10 runs the skill got Claude to add
+temporal blocking: the grid stays in cache for many steps, so it travels through memory far less
+often.
 
 ### How this was measured
 
@@ -56,22 +57,22 @@ far less often.
   our tests with an MPI deadlock, for example, Claude found the problem with and without the plugin.
 - The case is in [`do-speed-up-heat`](plugins/parallel/evals/do-speed-up-heat), so you can run it.
 
-## What Claude reads before it touches your code
+## It knows where parallel code breaks
 
-![Four entries from the Traps section of SKILL.md: every rank sends first, first touch, silent fallback,
-and a GPU speedup against one CPU core.](docs/images/traps.png)
+![Four traps from SKILL.md: every rank sends first, silent fallback, tiny tasks, and a GPU speedup against
+one CPU core.](docs/images/traps.png)
 
-The rules in [`SKILL.md`](plugins/parallel/skills/parallel-programming/SKILL.md) also cover honesty:
+These are four of the traps in
+[`SKILL.md`](plugins/parallel/skills/parallel-programming/SKILL.md). Claude checks your whole file
+against the list, and it follows rules like this one:
 
 > No speedup, bandwidth or run time without a measurement or a formula with its inputs. Label each
 > number as measured or estimated.
 
-And GPU ports that will not pay off:
+The same goes for a GPU port that cannot win: the rule is to say so first, with both numbers side by
+side.
 
-> If the request does not win, say so before anything else, also in the final report, and propose what
-> will.
-
-## Things to ask
+## Try it on your code
 
 | You want to | Try this prompt |
 | --- | --- |
@@ -115,10 +116,9 @@ and Zamora, checked against current standards. We keep a
 
 **How do I update or remove it?** Run `/plugin` and pick `parallel`.
 
-## Help it grow
+## Found a race? Leave a star
 
-If it catches a race or saves you a day of profiling, **star the repo** so the next person with a
-hanging `MPI_Send` can find it. If Claude gets something wrong,
+A star helps the next person with a hanging `MPI_Send` find this. If Claude gets something wrong,
 [open an issue](https://github.com/darisfilovic/parallel-programming-skill/issues) with the prompt and
 the code. To work on the skill, see [CONTRIBUTING.md](CONTRIBUTING.md).
 

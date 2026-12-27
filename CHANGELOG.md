@@ -16,7 +16,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   reduction, Valgrind and AddressSanitizer checks, and tolerance-based MPI tests with CMake
   and CTest. `scripts/check.sh` and CI build and run them; CI installs Open MPI and Valgrind.
 - Plugin and marketplace manifests with a placeholder `parallel-programming` skill.
-- A plugin icon: three parallel lanes that form the letter P.
+- A plugin icon: three running track lanes that form the letter P.
 - A README for new users with images (sources in `docs/images/src/`), and `CONTRIBUTING.md` for
   development.
 - Project infrastructure: license, notice, security policy, git hooks, local check script and CI.

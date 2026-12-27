@@ -43,4 +43,6 @@ sample answers that must pass and must fail in `tests/eval-regex-samples.json`.
 ## README images
 
 The PNG files in `docs/images/` are screenshots of the HTML and SVG sources in `docs/images/src/`.
-Edit the source, open it in a browser and take a new screenshot at the size set in its `body` rule.
+To change one, put the variable font from [Archivo](https://github.com/google/fonts/tree/main/ofl/archivo)
+(SIL Open Font License) next to the sources as `Archivo.ttf`, without committing it. Edit the source,
+open it in Firefox and take a new screenshot at the size set in its `body` rule.
