@@ -1,0 +1,8 @@
+/* Archivo is open (SIL OFL) and not in the repository. See CONTRIBUTING.md. */
+@font-face{font-family:Archivo;src:url("Archivo.ttf");font-weight:100 900;font-stretch:62% 125%}
+:root{--red:#DB2B12;--black:#000;--white:#fff}
+*{box-sizing:border-box;margin:0}
+body{zoom:2;font-family:Archivo,sans-serif;overflow:hidden;position:relative}
+h1,h2,.x{font-weight:900;font-stretch:125%;letter-spacing:-.035em;line-height:.93}
+p{font-weight:650;line-height:1.35}
+code{font-family:"Fira Code",monospace;font-weight:600;font-variant-ligatures:none}
