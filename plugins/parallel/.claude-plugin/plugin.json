@@ -1,7 +1,7 @@
 {
   "name": "parallel",
   "displayName": "Parallel Programming",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Expert guidance for parallel and high-performance programming: C, C++, Fortran, SIMD, OpenMP, MPI, CUDA, OpenCL, profiling and performance models",
   "author": {
     "name": "darisfilovic"
