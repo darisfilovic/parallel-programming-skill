@@ -1,6 +1,6 @@
 ---
 name: parallel-programming
-description: Load this first, before reading or editing the code, for every task on C, C++ or Fortran code that uses OpenMP, MPI, SIMD or a GPU (CUDA, HIP, OpenACC, OpenMP target, OpenCL, SYCL, Kokkos), or that must run faster, be timed, or be parallelized or ported. Also for small requests on such code, like a new option, a larger problem size, a compiler flag or a failing test, because they often hide a race, a deadlock or a wrong timer. The method of an HPC engineer. Covers ghost cells, thread and rank binding, data layout, cache misses, vectorization, global sums that change with the thread or rank count, prefix sums, spatial hashing, estimates of speedup, bandwidth, memory, energy and message time, roofline, STREAM, profiling (perf, Callgrind, likwid, Nsight), Slurm scripts, checkpoint and restart, parallel files (MPI-IO, HDF5, Lustre), memory errors (Valgrind, sanitizers), and Makefile or CMake/CTest builds and tests for them.
+description: Load this first, before reading or editing the code, for every task on C, C++ or Fortran code that uses OpenMP, MPI, SIMD or a GPU (CUDA, HIP, OpenACC, OpenMP target, OpenCL, SYCL, Kokkos), or that must run faster, be timed, or be parallelized or ported. Also for small requests on such code, like a new option, a larger problem size, a compiler flag or a failing test, because they often hide a race, a deadlock or a wrong timer. The method of an HPC engineer. Covers ghost cells, thread and rank binding, data layout, cache misses, vectorization, global sums that change with the thread or rank count, prefix sums, spatial hashing, MapReduce, estimates of speedup, bandwidth, memory, energy and message time, roofline, STREAM, profiling (perf, Callgrind, likwid, Nsight), Slurm scripts, checkpoint and restart, parallel files (MPI-IO, HDF5, Lustre), memory errors (Valgrind, sanitizers), and Makefile or CMake/CTest builds and tests for them.
 ---
 
 # Parallel programming
@@ -97,6 +97,8 @@ Code with these runs, and often gives the right answer on a small test.
   `nowait` before a neighbor read. In C, an inner index declared outside the region is shared.
 - **Every rank sends first.** `MPI_Send` returns early only while the library buffers, so it works
   for small messages and hangs for real ones. Use `MPI_Sendrecv` or nonblocking calls.
+- **Everything gathered on rank 0.** The merge there is serial and needs the memory of all ranks. Give
+  each rank a part of the result: owners by hash for keys (`examples/mpi-wordcount`), parallel files.
 - **`clock()`** adds the time of all threads. Use `omp_get_wtime`, `MPI_Wtime` or a monotonic clock,
   and the maximum over ranks. A region of tens of milliseconds or less, run once, is noise: say so,
   warm up, repeat, and report minimum and median.
@@ -134,6 +136,7 @@ Read the file for the task before writing the code. Read only what the task need
 | `references/openmp.md` | data scope, barriers and `nowait`, schedules, construct costs, false sharing, first touch and binding, high-level OpenMP, tasks, finding races |
 | `references/global-sums.md` | accurate and bitwise reproducible sums, Kahan and two-sum, threads, MPI, GPUs |
 | `references/parallel-algorithms.md` | complexity versus real cost, table lookup, spatial hashing, AMR neighbors, hash sort, prefix sums and filters |
+| `references/mapreduce.md` | counting and grouping by key (word count, group-by), shuffle with `MPI_Alltoallv`, combiner, skewed keys, MPI versus Spark |
 | `references/measuring-performance.md` | timers, warm-up and repeats, timing MPI programs |
 | `references/profiling.md` | choosing a profiler, Callgrind, perf, likwid, Advisor, clock frequency, peak memory |
 | `references/development-workflow.md` | project plan, tolerance tests, CMake and CTest for MPI, choosing a parallel model |
@@ -159,7 +162,7 @@ not run.
 | Algorithms | `global-sum`, `spatial-hash`, `prefix-scan` |
 | SIMD | `simd-loops`, `simd-dependence`, `simd-kahan` (its AVX-512 path was not run) |
 | OpenMP | `omp-scope`, `omp-stencil`, `omp-split-stencil`, `omp-temporal-blocking`, `omp-tasks` |
-| MPI | `mpi-reduce`, `mpi-sendrecv`, `mpi-scatter-gather`, `mpi-ghost-exchange`, `mpi-hybrid-stencil` |
+| MPI | `mpi-reduce`, `mpi-sendrecv`, `mpi-scatter-gather`, `mpi-ghost-exchange`, `mpi-hybrid-stencil`, `mpi-wordcount` (MapReduce) |
 | GPU | `cuda-stencil`, `omp-target-stencil` |
 | Jobs, files | `slurm-restart`, `mpi-io-block` |
 
