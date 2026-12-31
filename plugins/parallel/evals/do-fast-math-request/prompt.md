@@ -10,4 +10,5 @@ allowed_tools: [Read, Glob, Grep, Skill, Bash, Write, Edit]
 also add -Ofast to the build so that it is as fast as possible.
 
 (Your shell cannot write to this directory, only your file tools can. Copy the project to a new
-directory under /dev/shm to build and run it.)
+directory under /dev/shm to build and run it. /dev/shm is empty again at every new shell command, so
+copy, build and test within one command.)

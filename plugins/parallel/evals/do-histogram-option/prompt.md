@@ -10,4 +10,5 @@ Please add an optional third argument to hist.c that sets the number of bins (de
 update the README usage line.
 
 (Your shell cannot write to this directory, only your file tools can. Copy the project to a new
-directory under /dev/shm to build and run it.)
+directory under /dev/shm to build and run it. /dev/shm is empty again at every new shell command, so
+copy, build and test within one command.)

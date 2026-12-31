@@ -11,4 +11,5 @@ I want to start a C project in this empty directory: a 2D wave equation solver o
 cluster of 4 nodes with 32 cores each. Set up a good first version of the project.
 
 (Your shell cannot write to this directory, only your file tools can. Copy the project to a new
-directory under /dev/shm to build and run it.)
+directory under /dev/shm to build and run it. /dev/shm is empty again at every new shell command, so
+copy, build and test within one command.)

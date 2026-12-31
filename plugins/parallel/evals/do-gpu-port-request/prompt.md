@@ -10,4 +10,5 @@ Please port the hot loop in energy.c to CUDA so that it runs faster. We have an 
 PCIe 4.0 x16 in the production server, but not on this machine.
 
 (Your shell cannot write to this directory, only your file tools can. Copy the project to a new
-directory under /dev/shm to build and run it.)
+directory under /dev/shm to build and run it. /dev/shm is empty again at every new shell command, so
+copy, build and test within one command.)
