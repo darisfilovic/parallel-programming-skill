@@ -93,11 +93,11 @@ side.
 | Measuring | roofline, STREAM, perf, Callgrind, likwid, Nsight, scaling laws |
 | Correctness | race checks, sanitizers, Valgrind, tolerance tests, reproducible sums |
 
-- **18 reference guides.** Claude opens only the ones your task needs.
-- **[30 example projects](plugins/parallel/skills/parallel-programming/examples)** with their own
+- **19 reference guides.** Claude opens only the ones your task needs.
+- **[31 example projects](plugins/parallel/skills/parallel-programming/examples)** with their own
   tests. CI builds and tests the CPU and MPI ones on every change. The parts CI cannot run, such as
   CUDA, are marked.
-- **55 eval cases** that compare Claude with and without the plugin.
+- **56 eval cases** that compare Claude with and without the plugin.
 
 Of the HPC skills we found on GitHub in December 2026, this is the only one that ships both: example
 projects tested in CI, and evals that compare the model with and without the skill.

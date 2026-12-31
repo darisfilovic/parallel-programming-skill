@@ -21,10 +21,10 @@ Claude loads the skill by itself for such tasks. To load it yourself, type
 ## What it contains
 
 - One skill with a seven-step method and a list of traps that Claude checks your code against.
-- 18 reference guides: OpenMP, MPI, SIMD, GPUs, data layout, roofline, profiling, Slurm, parallel
+- 19 reference guides: OpenMP, MPI, SIMD, GPUs, data layout, roofline, profiling, Slurm, parallel
   files.
-- 30 example projects with their own tests.
-- 55 eval cases that compare Claude with and without the plugin.
+- 31 example projects with their own tests.
+- 56 eval cases that compare Claude with and without the plugin.
 
 ## What it runs and sends
 

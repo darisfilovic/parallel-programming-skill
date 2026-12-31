@@ -9,6 +9,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - A README inside the plugin folder, which plugin directories show as the description.
+- MapReduce: a reference on grouping and aggregating by key (hash shuffle with `MPI_Alltoallv`,
+  combiner, load balance, hash or sort, when to use a framework), a tested MPI word count, and an eval
+  case in which a gather to rank 0 limits the speedup. Based on the 2004 paper and current sources;
+  measured on one node only.
 
 ## [0.1.0] - 2026-12-27
 
