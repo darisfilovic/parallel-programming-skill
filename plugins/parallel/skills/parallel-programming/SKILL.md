@@ -60,8 +60,13 @@ them.
      a count that does not divide the size;
    - race, memory and deadlock checks that fit the change (table below);
    - time again, same size, several runs, and compare with the estimate. Explain a large difference.
-   - limit the timing: one table per version, on a grid about 5 times the last-level cache, few
-     steps, each command under `timeout 120`. Then the full size once per version, with few steps.
+   - limit the timing: at most three timing scripts in the whole task. Write each one to a file and
+     start it with `timeout -k 5 120 bash FILE`, so that the limit covers all its loops. The timeout
+     of the Bash tool is not enough: it can move the script to the background, where it runs on.
+     First: old and new version on data about 5 times the last-level cache, few steps. Second: the
+     full size, once per version. Third: a repeat after a late change. Report a version that hits
+     the limit as "over 120 s", do not time it again and do not wait for it, and do not make larger
+     data for the old version. Then write the report.
      Do not search for the best tile, schedule or rank mix: depth 16 with tiles of 64 x 256 doubles
      is a good start, two other settings are enough, and `make bench` is there for the user. A
      finished report with a good setting is worth more than the best setting without a report.

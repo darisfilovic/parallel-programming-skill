@@ -14,6 +14,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   case in which a gather to rank 0 limits the speedup. Based on the 2004 paper and current sources;
   measured on one node only.
 
+### Changed
+
+- The limit on timing in the skill covers whole scripts, not only single runs.
+
 ## [0.1.0] - 2026-12-27
 
 First public release.
