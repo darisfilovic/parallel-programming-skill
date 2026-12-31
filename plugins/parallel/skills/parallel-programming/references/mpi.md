@@ -94,7 +94,7 @@ on library, network and settings, so raising the eager limit only moves the bug.
   create or read its own part; scatter only small inputs.
 - Read a small input file on rank 0 and broadcast the length, then the content, in one piece.
 
-Tested example: `examples/mpi-scatter-gather/`.
+Tested example: `examples/mpi-scatter-gather/`. Counting or grouping by key: `mapreduce.md`.
 
 ## Reductions with your own type
 
