@@ -60,6 +60,9 @@ requires both tools to reject the buggy program with their own exit codes).
   suppression file Open MPI ships (`<prefix>/share/openmpi/openmpi-valgrind.supp`) with
   `--suppressions=...`, and focus on stacks that reach your own source files.
 - ASan also works under `mpirun`; set `ASAN_OPTIONS=log_path=asan` for per-process logs.
+- If ASan crashes inside `MPI_Init`, try an empty MPI program. If that crashes too, the library is the
+  cause. With Open MPI 6.0 (release candidate) and UCX, leaving out UCX helped here:
+  `mpirun --mca pml ob1 --mca btl self,sm --mca osc ^ucx`.
 
 ## Common bugs and their fixes
 

@@ -13,6 +13,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
   combiner, load balance, hash or sort, when to use a framework), a tested MPI word count, and an eval
   case in which a gather to rank 0 limits the speedup. Based on the 2004 paper and current sources;
   measured on one node only.
+- How to run AddressSanitizer when it crashes inside `MPI_Init` because of UCX.
 
 ### Changed
 
