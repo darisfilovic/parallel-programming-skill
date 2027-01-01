@@ -1,11 +1,13 @@
 <!doctype html><meta charset="utf-8"><link rel="stylesheet" href="style.css">
-<style>html,body{background:#fff}body{width:1200px;height:600px;color:#000;padding:44px 48px}
-.q{font-size:22px;line-height:1.4}code{font-size:.95em}
-.b{position:absolute;left:0;width:1200px;height:148px}
-.f{height:148px;color:#fff;display:flex;align-items:center;padding-left:48px;white-space:nowrap}
-.x{font-size:92px}.t{position:absolute;font-size:23px}</style>
-<p class="q">You ask for one new option in <code>hist.c</code>.<br>Claude adds it, then finds <code>count[b]++</code> racing across 16 threads.</p>
-<p class="t" style="left:48px;top:140px">Before: 266,965 of 1,000,000 values counted</p>
-<div class="b" style="top:180px;background:#E4E4E4"><div class="f" style="width:26.6965%;background:var(--red);overflow:visible"></div><div class="x" style="position:absolute;left:360px;top:32px">733,035 lost</div></div>
-<p class="t" style="left:48px;top:370px">After: the total is right in all five runs checked</p>
-<div class="b" style="top:410px;background:#000"><div class="f"><div class="x">1,000,000</div></div></div>
+<style>html,body{background:#fff}body{width:1200px;height:640px}text{fill:#fff;font-family:Archivo;font-weight:600}.h{font-weight:900;font-stretch:125%;letter-spacing:-.035em}.s{font-size:25px}.b{font-size:28px;font-weight:800}.k{fill:#000}</style>
+<svg width="1200" height="640" viewBox="0 0 1200 640">
+<text x="44" y="104" class="h k" style="font-size:74px">This program lost</text>
+<text x="44" y="176" class="h" style="font-size:74px;fill:#DB2B12">7 of every 10 values</text>
+<text x="48" y="234" class="s k">It had to count 1,000,000 values. Its threads overwrote each other, and no error appeared.</text>
+<text x="48" y="268" class="s k">We only asked for a new option. Claude found the bug and fixed it too.</text>
+<rect x="0" y="312" width="600" height="328" fill="#DB2B12"/><rect x="600" y="312" width="600" height="328" fill="#000"/>
+<text x="48" y="372" class="b">Before</text><text x="648" y="372" class="b">After Claude</text>
+<text x="44" y="480" class="h" style="font-size:78px">266,965</text><text x="644" y="480" class="h" style="font-size:78px">1,000,000</text>
+<text x="48" y="536" class="b">values counted. Wrong.</text><text x="648" y="536" class="b">values counted. Right.</text>
+<text x="48" y="588" class="s">733,035 values are missing.</text><text x="648" y="588" class="s">The same in all five runs checked.</text>
+</svg>
