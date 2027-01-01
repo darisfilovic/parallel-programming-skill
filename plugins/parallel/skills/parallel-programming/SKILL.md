@@ -40,8 +40,8 @@ them.
    takes two pragmas. If the request does not win, say so before anything else, also in the final
    report, and propose what will.
 5. **Implement in small steps.** Less work first: count what the program does, and drop what is
-   repeated or cannot change the result (`references/parallel-algorithms.md`). Threads gain at
-   most the number of cores, a better algorithm can gain more. Then serial fixes (flags, loop
+   repeated or cannot change the result (`references/parallel-algorithms.md`). Threads gain
+   about the number of cores at best, a better algorithm can gain more. Then serial fixes (flags, loop
    order, layout, needless copies), then SIMD, threads, ranks, GPU. Build and compare with the
    reference after each step. Adapt a tested example from `examples/` when one fits.
 
