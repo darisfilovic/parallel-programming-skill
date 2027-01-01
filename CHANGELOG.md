@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ### Changed
 
+- The skill asks for less work (a better algorithm) before serial tuning and threads, with a new
+  section in the reference on parallel algorithms.
 - The limit on timing in the skill covers whole scripts, not only single runs.
 
 ## [0.1.0] - 2026-12-27
