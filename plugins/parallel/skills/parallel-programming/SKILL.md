@@ -39,9 +39,11 @@ them.
    with threads and SIMD on all CPU cores. Measure that alternative before writing the port; it
    takes two pragmas. If the request does not win, say so before anything else, also in the final
    report, and propose what will.
-5. **Implement in small steps.** Serial fixes first (flags, loop order, layout, needless copies),
-   then SIMD, threads, ranks, GPU. Build and compare with the reference after each step. Adapt a
-   tested example from `examples/` when one fits.
+5. **Implement in small steps.** Less work first: count what the program does, and drop what is
+   repeated or cannot change the result (`references/parallel-algorithms.md`). Threads gain at
+   most the number of cores, a better algorithm can gain more. Then serial fixes (flags, loop
+   order, layout, needless copies), then SIMD, threads, ranks, GPU. Build and compare with the
+   reference after each step. Adapt a tested example from `examples/` when one fits.
 
    A stencil with many time steps on a grid larger than the cache is limited by memory bandwidth, so
    threads alone stop helping early. The remedy is temporal blocking
