@@ -3,6 +3,7 @@
 ## Contents
 
 - [Choosing an algorithm](#choosing-an-algorithm)
+- [Less work before more threads](#less-work-before-more-threads)
 - [Complexity versus a performance model](#complexity-versus-a-performance-model)
 - [Spatial hashing](#spatial-hashing)
 - [Perfect or compact hash](#perfect-or-compact-hash)
@@ -22,6 +23,26 @@ Prefer algorithms with these properties, in this order:
 3. **Few branches**: divergent branches stall SIMD lanes and GPU warps.
 4. **Reproducibility**: know which steps depend on order (`global-sums.md`).
 5. **More arithmetic per byte**: spare FLOPs are cheap, memory traffic is not.
+
+## Less work before more threads
+
+Count the units of work first: states visited, pairs tested, cells updated, bytes read. Then ask
+which of them the result needs:
+
+- **Equal items.** Different states or keys that behave the same need one representative.
+- **Hopeless branches.** Test early, with a cheap and provably safe condition, that a branch cannot
+  lead to a result.
+- **Far or empty parts.** Cutoff radius, cell lists, trees, active sets, sparse storage.
+- **Repeated values.** Compute once per step or per table, not once per element.
+- **Two ends.** A shortest-path search from the start and from the goal can visit far fewer states.
+
+Rules for such a change:
+
+- Do it as its own step, before the threads, and measure it on one thread. Report the gain of the
+  algorithm and the gain of the threads apart.
+- Argue in a comment why the result stays the same. A dropped state can change which of several
+  equally good answers is printed, so compare with the original on many small random inputs.
+- If the result can differ, say so and let the user decide. Do not trade correctness for speed.
 
 ## Complexity versus a performance model
 
